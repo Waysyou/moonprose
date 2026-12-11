@@ -1,12 +1,7 @@
 ///|
 fn diagnostic_json(issue : Diagnostic) -> Json {
-  let rule = match issue.rule {
-    "spacing/cjk-latin" => "cjk-spacing"
-    "terminology/casing" => "terminology"
-    name => name
-  }
   {
-    "rule": rule,
+    "rule": issue.rule,
     "line": issue.line,
     "column": issue.column,
     "start": issue.start,

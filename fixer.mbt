@@ -4,11 +4,6 @@ pub fn fix_prose(source : String) -> String {
 }
 
 ///|
-pub fn fix_prose_lines(source : String, allowed_lines : Array[Int32]) -> String {
-  apply_diagnostics(source, check_prose_lines(source, allowed_lines))
-}
-
-///|
 pub fn fix_prose_with(
   source : String,
   dictionary? : TermDictionary,
@@ -66,14 +61,6 @@ fn apply_diagnostics(
 ///|
 pub fn prose_diff(source : String) -> String {
   diff_sources(source, fix_prose(source))
-}
-
-///|
-pub fn prose_diff_lines(
-  source : String,
-  allowed_lines : Array[Int32],
-) -> String {
-  diff_sources(source, fix_prose_lines(source, allowed_lines))
 }
 
 ///|
