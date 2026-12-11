@@ -4,13 +4,21 @@ test "valid command combinations preserve filters and output paths" {
       "moonprose", "check", "--headings", "原文.md", "--dict", "词典.txt", "--lines",
       "3,1-2", "--format", "json",
     ])
-    is Ok((Check(Json), "原文.md", Lines(lines), Some("词典.txt"), true)) else {
+    is Ok(
+      (
+        Check(Json, require_prose=false),
+        "原文.md",
+        Lines(lines),
+        Some("词典.txt"),
+        true,
+      ),
+    ) else {
     fail("Expected a JSON check with heading, dictionary and line options")
   }
   assert_eq(lines, [1, 2, 3])
   assert_true(
     parse_args(["moonprose", "check", "doc.md"])
-    is Ok((Check(Text), "doc.md", All, None, false)),
+    is Ok((Check(Text, require_prose=false), "doc.md", All, None, false)),
   )
   assert_true(
     parse_args(["moonprose", "diff", "--dict", "team.txt", "doc.md"])
@@ -33,10 +41,11 @@ test "valid command combinations preserve filters and output paths" {
   assert_true(
     parse_args([
       "moonprose", "check", "doc.md", "--require-target", "--changed-from", "pr.diff",
+      "--require-prose",
     ])
     is Ok(
       (
-        Check(Text),
+        Check(Text, require_prose=true),
         "doc.md",
         ChangedFrom("pr.diff", require_target=true),
         None,
@@ -71,6 +80,14 @@ test "argument matrix rejects incompatible, duplicate, missing and extra argumen
       "--headings is only available for check",
     ),
     (["diff", "doc.md", "--json"], "--json is only available for check"),
+    (
+      ["diff", "doc.md", "--require-prose"],
+      "--require-prose is only available for check",
+    ),
+    (
+      ["check", "doc.md", "--require-prose", "--require-prose"],
+      "Use at most one --require-prose",
+    ),
     (
       ["check", "doc.md", "--headings", "--headings"],
       "Use at most one --headings",

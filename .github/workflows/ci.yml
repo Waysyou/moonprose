@@ -64,7 +64,8 @@ jobs:
           assert "examples/terminology.md:1:3: use GitHub" in cli(1, "check", terminology)
 
           report = json.loads(cli(1, "check", pr, *options, "--format", "json"))
-          assert set(report) == {"file", "status", "issue_count", "issues"}, report
+          assert set(report) == {"file", "status", "issue_count", "issues", "prose_blocks"}, report
+          assert report["prose_blocks"] == 2, report
           assert report["file"] == pr and report["status"] == "issues", report
           issues = report["issues"]
           assert report["issue_count"] == len(issues) == 10, report
@@ -98,6 +99,33 @@ jobs:
           with tempfile.TemporaryDirectory(prefix="moonprose-") as temp:
               tmp = Path(temp)
               subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+
+              no_prose = "no supported top-level single-line prose"
+              for filename, body, reason in (
+                  ("table.md", "| 标题 |\n| --- |\n| 用github |\n", no_prose),
+                  ("list.md", "- 用github写文档。\n", no_prose),
+                  ("quote.md", "> 用github写文档。\n", no_prose),
+                  ("unclosed.md", "---\n用github写文档。\n", "unclosed frontmatter"),
+                  ("multiline.md", "用github\n写文档。\n", no_prose),
+                  ("inline-code.md", "`用github` `github写文档`\n", no_prose),
+              ):
+                  doc = tmp / filename
+                  doc.write_bytes(body.encode("utf-8"))
+                  coverage = json.loads(cli(0, "check", doc, "--json"))
+                  assert coverage["status"] == "clean" and coverage["issues"] == [], coverage
+                  assert coverage["prose_blocks"] == 0 and coverage["skipped_reason"] == reason, coverage
+                  for report_format in ((), ("--json",)):
+                      message = cli(2, "check", doc, "--require-prose", *report_format)
+                      assert "No prose checked" in message and reason in message, message
+
+              mixed = tmp / "mixed.md"
+              mixed.write_bytes("用github写文档。\r\n\r\n- 用github写文档。\r\n".encode("utf-8"))
+              covered = json.loads(cli(1, "check", mixed, "--lines", "1", "--require-prose", "--json"))
+              assert covered["prose_blocks"] == 1 and "skipped_reason" not in covered, covered
+              excluded = json.loads(cli(0, "check", mixed, "--lines", "3", "--json"))
+              assert excluded["prose_blocks"] == 0 and excluded["status"] == "clean", excluded
+              assert excluded["skipped_reason"] == "no supported prose in the selected lines", excluded
+              assert "no supported prose in the selected lines" in cli(2, "check", mixed, "--lines", "3", "--require-prose")
 
               def apply_patch(patch_bytes):
                   command = ["git", "-c", "core.autocrlf=false", "apply", "--unidiff-zero"]
@@ -154,7 +182,7 @@ jobs:
               fixed_bytes = "".join(source_lines).encode("utf-8")
               assert pr_fixed.read_bytes() == fixed_bytes
               assert json.loads(cli(0, "check", pr, *options, "--format", "json", cwd=tmp)) == {
-                  "file": pr, "status": "clean", "issue_count": 0, "issues": []
+                  "file": pr, "status": "clean", "issue_count": 0, "issues": [], "prose_blocks": 2
               }
               assert "examples/pr_demo.md:10:" in cli(1, "check", pr, cwd=tmp)
               assert "Output already exists" in cli(2, "fix", pr, pr_fixed, *options)
@@ -196,8 +224,9 @@ jobs:
               heading_bytes = "# 用github发版 ##\r\n\r\n~~~md\r\n# 中文github\r\n~~~\r\n".encode("utf-8")
               heading_doc.write_bytes(heading_bytes)
               assert not cli(0, "check", heading_doc)
-              heading_report = json.loads(cli(1, "check", heading_doc, "--headings", "--json"))
+              heading_report = json.loads(cli(1, "check", heading_doc, "--headings", "--require-prose", "--json"))
               assert [issue["line"] for issue in heading_report["issues"]] == [1, 1, 1]
+              assert heading_report["prose_blocks"] == 1, heading_report
               assert "only available for check" in cli(2, "diff", heading_doc, "--headings")
               heading_out = tmp / "heading-out.md"
               assert "only available for check" in cli(2, "fix", heading_doc, heading_out, "--headings")
@@ -207,6 +236,7 @@ jobs:
               absent.write_text("--- a/other.md\n+++ b/other.md\n@@ -1 +1 @@\n-old\n+new\n", encoding="utf-8")
               absent_report = json.loads(cli(0, "check", pr, "--changed-from", absent, "--json"))
               assert absent_report["status"] == "clean" and absent_report["issues"] == []
+              assert absent_report["prose_blocks"] == 0 and absent_report["skipped_reason"] == "no selected lines"
 
               strict = ("--require-target", "--changed-from", absent)
               rejected_target = tmp / "missing-target.md"
@@ -224,6 +254,8 @@ jobs:
               deletion.write_text(f"--- a/{pr}\n+++ b/{pr}\n@@ -3 +2,0 @@\n-deleted\n", encoding="utf-8")
               delete_report = json.loads(cli(0, "check", pr, "--changed-from", deletion, "--require-target", "--json"))
               assert delete_report["status"] == "clean" and delete_report["issues"] == []
+              assert delete_report["prose_blocks"] == 0 and delete_report["skipped_reason"] == "no selected lines"
+              assert "no selected lines" in cli(2, "check", pr, "--changed-from", deletion, "--require-target", "--require-prose")
 
               truncated = tmp / "truncated.diff"
               truncated.write_bytes(

@@ -6,6 +6,8 @@ pub fn check_prose(String) -> Array[Diagnostic]
 
 pub fn check_prose_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32], headings? : Bool) -> Array[Diagnostic]
 
+pub fn check_prose_with_coverage(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32], headings? : Bool) -> ProseCheck
+
 pub fn check_spacing(String) -> Array[SpacingIssue]
 
 pub fn check_terminology(String) -> Array[TermIssue]
@@ -50,6 +52,13 @@ pub(all) struct Diagnostic {
   message : String
   replacement : String
 }
+
+pub struct ProseCheck {
+  diagnostics : Array[Diagnostic]
+  prose_blocks : Int32
+  skipped_reason : String?
+}
+pub fn ProseCheck::to_report_json(Self, path~ : String) -> String
 
 pub(all) struct ProseRange {
   start : Int32

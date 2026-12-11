@@ -50,17 +50,17 @@ fn markdown_start(source : String) -> Int32? {
 ///|
 /// Returns conservative top-level prose ranges. Uncertain syntax stays read-only.
 pub fn prose_ranges(source : String) -> Array[ProseRange] {
-  prose_ranges_for_check(source, false)
+  guard markdown_start(source) is Some(start) else { return [] }
+  prose_ranges_for_check(source, false, start~)
 }
 
 ///|
 fn prose_ranges_for_check(
   source : String,
   headings : Bool,
+  start~ : Int32,
 ) -> Array[ProseRange] {
   let ranges : Array[ProseRange] = []
-  // The Markdown parser only recognizes a subset of YAML frontmatter.
-  guard markdown_start(source) is Some(start) else { return ranges }
   let body = source[start:].to_owned()
   let parsed = @markdown.parse(body, wikilinks=true).document
   for block in parsed.children {
