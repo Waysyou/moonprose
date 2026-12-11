@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
@@ -14,6 +18,7 @@ jobs:
       - run: moon fmt --check
       - run: moon check --deny-warn
       - name: Verify committed MoonBit interfaces
+        shell: bash
         run: |
           moon info
           git diff --exit-code -- '*.mbti'
@@ -21,6 +26,7 @@ jobs:
       - run: moon build --debug --target native
       - run: moon test
       - name: Verify spacing, terminology, and PR review through the native CLI
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           "${PYTHON:-python3}" -B - <<'PY'
