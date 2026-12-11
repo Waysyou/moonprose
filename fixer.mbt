@@ -99,8 +99,6 @@ pub fn spacing_diff(source : String) -> String {
 }
 
 ///|
-
-///|
 /// A line's content, whether it ended with a line break, and the next start.
 /// The CR of a CRLF ending is kept so the hunk matches the file byte for byte;
 /// a lone CR and a missing final break behave as before.

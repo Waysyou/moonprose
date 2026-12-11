@@ -8,6 +8,23 @@ test "fix keeps protected markup byte-for-byte and is idempotent" {
 }
 
 ///|
+test "combined fixes are idempotent across term boundaries and line endings" {
+  let boundaries = ["", "中", "𠮷", "〇", "😀", " "]
+  for left in boundaries {
+    for right in boundaries {
+      for token in ["github", "MOONBIT", "github.com", "github:8080", "github_"] {
+        for ending in ["", "\n", "\r\n"] {
+          let source = "手册\r\n\r\n\{left}\{token}\{right} `𠮷github`\{ending}"
+          let fixed = @moonprose.fix_prose(source)
+          assert_eq(@moonprose.fix_prose(fixed), fixed)
+          assert_true(fixed.has_suffix(" `𠮷github`\{ending}"))
+        }
+      }
+    }
+  }
+}
+
+///|
 test "unified diff is localized and marks an unterminated final line" {
   inspect(
     @moonprose.spacing_diff("用Node20"),
