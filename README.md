@@ -2,6 +2,18 @@
 
 moonprose 是用 MoonBit 编写的中文 Markdown 排版检查器，适合在提交前或 PR 评审时发现正文中的间距和术语大小写问题。它用 Markdown 解析器定位原文，只对已确认的文本片段生成最小改动，不重新序列化文档。
 
+## 快速开始
+
+安装 MoonBit 工具链后，在仓库根目录运行示例。`check` 报告排版问题，`diff` 预览修复结果。
+
+```sh
+moon update
+moon run cmd/main -- check examples/terminology.md
+moon run cmd/main -- diff examples/terminology.md
+```
+
+[完整 CLI 用法](#cli) · [MoonBit 库示例](README.mbt.md) · [版本更新记录](CHANGELOG.md)
+
 ## PR 增量评审
 
 全文件检查会把历史正文的问题也列出来。传入 `--changed-from`，评审范围就收窄到本次 PR 新增或修改的顶层单行正文。以下是 `examples/pr_demo.md` 的导出对比。[示例文件](examples/pr_demo.md)
@@ -124,4 +136,11 @@ PR 示例在第 14、16 行报告 10 个问题。导出后在临时目录中用�
 
 ## 开发与验证
 
-本项目为 MoonBit 十二月黑客松作品。人工设定功能边界和验收标准，AI 辅助编写代码、测试与文档。GitHub Actions 在 Linux 和 Windows 上运行格式检查、编译检查、接口核对和原生测试，Linux 另运行 CLI 端到端验收。[CI 工作流](.github/workflows/ci.yml) · [版本更新记录](CHANGELOG.md)
+| 入口 | 内容 |
+| --- | --- |
+| [根目录的库包](moon.pkg) | [扫描 Markdown 正文](scanner.mbt)、[检查间距](spacing.mbt)与[术语](terminology.mbt)、[生成最小修复](fixer.mbt)。测试与源码放在对应的 MoonBit 包中。 |
+| [`cmd/main/`](cmd/main/) | 命令行入口、参数处理和文件导出。 |
+| [`examples/`](examples/) | 间距、术语和 PR 增量评审的可运行示例。 |
+| [CI 工作流](.github/workflows/ci.yml) | Linux 和 Windows 都运行格式检查、编译检查、接口核对和原生测试。Linux 还运行 CLI 端到端验收。 |
+
+本项目为 MoonBit 十二月黑客松作品。人工设定功能边界和验收标准，AI 辅助编写代码、测试与文档。
