@@ -77,3 +77,18 @@ test "heading mode skips nested, ambiguous and styled Markdown headings" {
     assert_true(@moonprose.check_prose_with(source, headings=true).is_empty())
   }
 }
+
+///|
+test "a first-line thematic break does not disable the document" {
+  // `------` and `----` are thematic breaks and `---foo` is plain text; none of
+  // them may be mistaken for frontmatter, which would skip the whole file.
+  for source in ["------", "----", "---foo"] {
+    let body = "\{source}\n\n正文github开发\n"
+    assert_eq(@moonprose.fix_prose(body), "\{source}\n\n正文 GitHub 开发\n")
+  }
+  assert_true(@moonprose.prose_ranges("---\ntitle: x\n").is_empty())
+  assert_eq(
+    @moonprose.fix_prose("---\ntitle: x\n---\n\n正文github\n"),
+    "---\ntitle: x\n---\n\n正文 GitHub\n",
+  )
+}

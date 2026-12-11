@@ -84,9 +84,9 @@ jobs:
               spacing_patch = cli(0, "diff", spacing).encode("utf-8")
               cli(0, "fix", spacing, spacing_fixed)
               patched = tmp / "patched.md"
-              patched.write_bytes(originals[spacing].replace(b"\r\n", b"\n"))
+              patched.write_bytes(originals[spacing])
               subprocess.run(["patch", "-s", patched.name], input=spacing_patch, cwd=tmp, check=True)
-              assert patched.read_bytes() == spacing_fixed.read_bytes().replace(b"\r\n", b"\n")
+              assert patched.read_bytes() == spacing_fixed.read_bytes()
               assert cli(0, "check", spacing_fixed) == ""
 
               term_fixed = tmp / "terminology.md"

@@ -30,11 +30,11 @@ fn markdown_start(source : String) -> Int32? {
   let start = if source.has_prefix("\u{FEFF}") { 1 } else { 0 }
   let (end, next) = line_bounds(source, start)
   let first = source[start:end].trim_end(chars=" \t").to_owned()
-  if !first.has_prefix("---") && !first.has_prefix("+++") {
-    return Some(start)
-  }
+  // Only a bare `---` or `+++` line can open frontmatter. A longer run such as
+  // `------` is a thematic break and `---foo` is plain text; treating either as
+  // frontmatter would silently disable every check in the document.
   if first != "---" && first != "+++" {
-    return None
+    return Some(start)
   }
   let mut line = next
   while line < source.length() {

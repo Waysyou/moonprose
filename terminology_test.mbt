@@ -39,3 +39,22 @@ test "team dictionary rejects unsafe and duplicate spellings" {
     assert_true(@moonprose.TermDictionary::parse(text) is Err(_))
   }
 }
+
+///|
+test "sentence punctuation ends a term while domains and paths stay whole" {
+  for
+    (source, expected) in [
+      ("用github.结束", "用 GitHub.结束"),
+      ("备注github:说明", "备注 GitHub:说明"),
+      ("用\"github\"引用", "用\"GitHub\"引用"),
+    ] {
+    assert_eq(@moonprose.fix_prose(source), expected)
+  }
+  let guarded_names = [
+    "域名github.com", "端口github:8080", "路径docs/github", "包github-cli",
+    "名称github_api", "版本v1.0",
+  ]
+  for source in guarded_names {
+    assert_eq(@moonprose.check_terminology(source).length(), 0)
+  }
+}

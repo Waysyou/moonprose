@@ -97,6 +97,18 @@ pub fn spacing_diff(source : String) -> String {
 }
 
 ///|
+
+///|
+/// A line's content, whether it ended with a line break, and the next start.
+/// The CR of a CRLF ending is kept so the hunk matches the file byte for byte;
+/// a lone CR and a missing final break behave as before.
+fn line_record(source : String, start : Int32) -> (String, Bool, Int32) {
+  let (end, next) = line_bounds(source, start)
+  let stop = if next == end + 2 { end + 1 } else { end }
+  (source[start:stop].to_owned(), end != next, next)
+}
+
+///|
 fn diff_sources(source : String, fixed : String) -> String {
   if fixed == source {
     return ""
@@ -107,14 +119,12 @@ fn diff_sources(source : String, fixed : String) -> String {
   let mut after = 0
   let mut line = 1
   while before < source.length() {
-    let (before_end, before_next) = line_bounds(source, before)
-    let (after_end, after_next) = line_bounds(fixed, after)
-    let previous = source[before:before_end].to_owned()
-    let current = fixed[after:after_end].to_owned()
+    let (previous, terminated, before_next) = line_record(source, before)
+    let (current, _, after_next) = line_record(fixed, after)
     if previous != current {
       out.write_string("@@ -\{line} +\{line} @@\n")
-      diff_record(out, '-', previous, before_end != before_next)
-      diff_record(out, '+', current, after_end != after_next)
+      diff_record(out, '-', previous, terminated)
+      diff_record(out, '+', current, terminated)
     }
     before = before_next
     after = after_next

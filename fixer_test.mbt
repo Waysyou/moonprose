@@ -34,16 +34,29 @@ test "combined edits preserve mixed line endings and original UTF-16 positions" 
   assert_eq(@moonprose.fix_prose(fixed), fixed)
   inspect(
     @moonprose.prose_diff(source),
-    content="--- before\n+++ after\n@@ -3 +3 @@\n-📝使用github开发\n+📝使用 GitHub 开发\n@@ -5 +5 @@\n-末尾moonbit\n\\ No newline at end of file\n+末尾 MoonBit\n\\ No newline at end of file\n",
+    content="--- before\n+++ after\n@@ -3 +3 @@\n-📝使用github开发\r\n+📝使用 GitHub 开发\r\n@@ -5 +5 @@\n-末尾moonbit\n\\ No newline at end of file\n+末尾 MoonBit\n\\ No newline at end of file\n",
   )
 }
 
 ///|
-test "CRLF-terminated last line has no missing-newline marker" {
+test "CRLF-terminated last line keeps its CR and needs no newline marker" {
   let source = "使用github开发\r\n"
   assert_eq(@moonprose.fix_prose(source), "使用 GitHub 开发\r\n")
   assert_eq(
     @moonprose.prose_diff(source),
-    "--- before\n+++ after\n@@ -1 +1 @@\n-使用github开发\n+使用 GitHub 开发\n",
+    "--- before\n+++ after\n@@ -1 +1 @@\n-使用github开发\r\n+使用 GitHub 开发\r\n",
+  )
+}
+
+///|
+test "diff keeps the CR of a CRLF line so the hunk matches the file" {
+  let source = "使用github开发\r\n\r\n末尾moonbit\r\n"
+  assert_eq(
+    @moonprose.prose_diff(source),
+    "--- before\n+++ after\n@@ -1 +1 @@\n-使用github开发\r\n+使用 GitHub 开发\r\n@@ -3 +3 @@\n-末尾moonbit\r\n+末尾 MoonBit\r\n",
+  )
+  assert_eq(
+    @moonprose.fix_prose(source),
+    "使用 GitHub 开发\r\n\r\n末尾 MoonBit\r\n",
   )
 }

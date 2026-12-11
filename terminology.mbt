@@ -30,6 +30,29 @@ fn term_boundary(c : Int32) -> Bool {
 }
 
 ///|
+/// Whether the code unit at `at` ends the current token. A `.` or `:` followed
+/// by an ASCII letter or digit joins a domain or identifier, so `github.com`
+/// and `github:8080` stay whole tokens; anywhere else it ends a term, so
+/// `用github.` and `备注github:` are checked. Quotes never belong to a term,
+/// so the quoted `"github"` is checked as well.
+fn term_separator(source : String, at : Int32, limit : Int32) -> Bool {
+  let c = source.code_unit_at(at).to_int()
+  if c == 34 || c == 39 {
+    return true
+  }
+  if term_boundary(c) {
+    return true
+  }
+  if c == 46 || c == 58 {
+    if at + 1 >= limit {
+      return true
+    }
+    return !latin_or_digit(source.code_unit_at(at + 1).to_int())
+  }
+  false
+}
+
+///|
 pub struct TermDictionary {
   terms : Map[String, String]
 }
@@ -107,12 +130,12 @@ fn terminology_in_ranges(
   for range in ranges {
     let mut i = range.start
     while i < range.end {
-      if term_boundary(source.code_unit_at(i).to_int()) {
+      if term_separator(source, i, range.end) {
         i = i + 1
         continue
       }
       let start = i
-      while i < range.end && !term_boundary(source.code_unit_at(i).to_int()) {
+      while i < range.end && !term_separator(source, i, range.end) {
         i = i + 1
       }
       let token = source[start:i].to_owned()
