@@ -1,5 +1,11 @@
 # 更新记录
 
+## 0.1.1 · 2026-12-11
+
+- `check` 的 JSON 报告新增 `prose_blocks`，记录选定行内实际检查的正文片段数；为 `0` 时附带 `skipped_reason`（例如 `unclosed frontmatter`），可区分「检查过没问题」与「没有检查到正文」。退出码默认保持兼容。
+- 新增 `--require-prose`：选定范围内没有可检查正文时，在标准错误流说明原因并退出 `2`。可与 `--require-target` 组合，让补丁路径未匹配和未检查到正文分别报错。
+- 库新增 `check_prose_with_coverage`，返回带覆盖信息的 `ProseCheck`；`format_diagnostics_json` 接受可选的 `prose_blocks` 和 `skipped_reason`，与 CLI 报告字段保持一致。
+
 ## 0.1.0 · 2026-12-11
 
 - 支持中文 Markdown 单行正文的中英文间距和术语大小写检查，可用团队词典覆盖内置拼写。纯文本 ATX 标题支持按需检查。

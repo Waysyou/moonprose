@@ -41,3 +41,32 @@ test "JSON escapes paths and every control character while preserving Unicode" {
     ),
   )
 }
+
+///|
+/// The two-argument form keeps the 0.1.0 shape; supplying coverage adds the
+/// same fields the CLI emits, so both producers stay in sync.
+test "coverage fields appear only when prose_blocks is supplied" {
+  assert_eq(
+    @moonprose.format_diagnostics_json("a.md", [], prose_blocks=3),
+    (
+      #|{"file":"a.md","status":"clean","issue_count":0,"issues":[],"prose_blocks":3}
+    ),
+  )
+  assert_eq(
+    @moonprose.format_diagnostics_json(
+      "a.md",
+      [],
+      prose_blocks=0,
+      skipped_reason="unclosed frontmatter",
+    ),
+    (
+      #|{"file":"a.md","status":"clean","issue_count":0,"issues":[],"prose_blocks":0,"skipped_reason":"unclosed frontmatter"}
+    ),
+  )
+  assert_eq(
+    @moonprose.format_diagnostics_json("a.md", []),
+    (
+      #|{"file":"a.md","status":"clean","issue_count":0,"issues":[]}
+    ),
+  )
+}
