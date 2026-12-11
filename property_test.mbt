@@ -80,18 +80,34 @@ test "fix is idempotent and keeps the line structure on random Markdown" {
   let random = Lcg::new(20261211)
   // Always exercise the supplementary Han regression before the random cases.
   let sources = ["𠮷github\r\n\r\n𠮷moonbit"]
-  for _ in 0..<300 {
-    sources.push(random_source(random))
+  let han = ["中", "字", "〇", "々", "𠮷"]
+  let terms = ["github", "moonbit", "javascript", "typescript", "macos"]
+  let breaks = ["\n", "\r\n", "\r"]
+  for round in 0..<300 {
+    let source = random_source(random)
+    // Keep half the cases unconstrained and give the other half editable prose.
+    if round < 150 {
+      sources.push(source)
+    } else {
+      let ending = random.pick(breaks)
+      let paragraph = random.pick(han) + random.pick(terms) + random.pick(han)
+      sources.push(paragraph + ending + ending + source)
+    }
   }
+  let mut changed_random_sources = 0
   for round, source in sources {
     let fixed = @moonprose.fix_prose(source)
+    if round > 0 && fixed != source {
+      changed_random_sources += 1
+    }
     if @moonprose.fix_prose(fixed) != fixed {
       fail(
         "fix is not idempotent at round \{round}: source=\{Repr(source)} fixed=\{Repr(fixed)} twice=\{Repr(@moonprose.fix_prose(fixed))}",
       )
     }
     // An insertion adds one UTF-16 unit, a casing fix never changes the length.
-    let spacing = @moonprose.check_prose(source)
+    let diagnostics = @moonprose.check_prose(source)
+    let spacing = diagnostics
       .filter(issue => issue.rule == "cjk-spacing")
       .length()
     let delta = fixed.length() - source.length()
@@ -103,6 +119,26 @@ test "fix is idempotent and keeps the line structure on random Markdown" {
     if line_endings(fixed) != line_endings(source) {
       fail("line breaks changed at round \{round}: \{Repr(source)}")
     }
+    let expected_lines : Array[Int32] = []
+    for issue in diagnostics {
+      if !expected_lines.contains(issue.line) {
+        expected_lines.push(issue.line)
+      }
+    }
+    let diff = @moonprose.prose_diff(source)
+    match @moonprose.parse_unified_diff_added_lines_strict(diff, "after") {
+      Ok(lines) if lines == expected_lines => ()
+      actual =>
+        fail(
+          "diff line numbers differ from diagnostics at round \{round}: expected=\{Repr(expected_lines)} actual=\{Repr(actual)} source=\{Repr(source)}",
+        )
+    }
+  }
+  // Leave room for scanner changes while requiring regular exercise of the fixer.
+  if changed_random_sources < 100 {
+    fail(
+      "generator produced fixes for only \{changed_random_sources} of 300 random sources",
+    )
   }
 }
 
