@@ -13,7 +13,8 @@ fn Lcg::new(seed : Int32) -> Lcg {
 ///|
 fn Lcg::next(self : Lcg) -> Int32 {
   self.state = (self.state * 1103515245 + 12345) & 0x7FFFFFFF
-  self.state
+  // The low bit alternates, which would bias modulo an even pool size.
+  self.state >> 16
 }
 
 ///|
@@ -27,7 +28,7 @@ fn Lcg::upto(self : Lcg, limit : Int32) -> Int32 {
 }
 
 ///|
-/// Fragments that reach every branch of the scanner and both rules: protected
+/// Fragments that exercise scanner boundaries and both rules: protected
 /// inline syntax, frontmatter delimiters, all three line endings, BMP and
 /// supplementary Han, ASCII terms and near misses, emoji, fullwidth punctuation.
 fn fragment_pool() -> Array[String] {
@@ -53,21 +54,36 @@ fn random_source(random : Lcg) -> String {
 }
 
 ///|
-fn count_char(text : String, expected : Char) -> Int32 {
-  let mut total = 0
-  for ch in text {
-    if ch == expected {
-      total = total + 1
+fn line_endings(text : String) -> Array[StringView] {
+  let endings : Array[StringView] = []
+  let mut i = 0
+  while i < text.length() {
+    let start = i
+    let ch = text.code_unit_at(i)
+    i += 1
+    match ch {
+      '\r' => {
+        if i < text.length() && text.code_unit_at(i) == '\n' {
+          i += 1
+        }
+        endings.push(text[start:i])
+      }
+      '\n' => endings.push(text[start:i])
+      _ => ()
     }
   }
-  total
+  endings
 }
 
 ///|
 test "fix is idempotent and keeps the line structure on random Markdown" {
   let random = Lcg::new(20261211)
-  for round in 0..<300 {
-    let source = random_source(random)
+  // Always exercise the supplementary Han regression before the random cases.
+  let sources = ["𠮷github\r\n\r\n𠮷moonbit"]
+  for _ in 0..<300 {
+    sources.push(random_source(random))
+  }
+  for round, source in sources {
     let fixed = @moonprose.fix_prose(source)
     if @moonprose.fix_prose(fixed) != fixed {
       fail(
@@ -84,8 +100,7 @@ test "fix is idempotent and keeps the line structure on random Markdown" {
         "length model broken at round \{round}: delta=\{delta} spacing=\{spacing} source=\{Repr(source)}",
       )
     }
-    if count_char(fixed, '\n') != count_char(source, '\n') ||
-      count_char(fixed, '\r') != count_char(source, '\r') {
+    if line_endings(fixed) != line_endings(source) {
       fail("line breaks changed at round \{round}: \{Repr(source)}")
     }
   }
