@@ -124,4 +124,4 @@ PR 示例在第 14、16 行报告 10 个问题。导出后在临时目录中用�
 
 ## 开发与验证
 
-本项目为 MoonBit 十二月黑客松作品。人工设定功能边界和验收标准，AI 辅助编写代码、测试与文档。原有检查与 CLI 验收已在本地 Windows 和 GitHub Actions（`ubuntu-latest`）通过。新增的截断补丁回归已在本地 Windows 通过。[CI 工作流](.github/workflows/ci.yml)
+本项目为 MoonBit 十二月黑客松作品。人工设定功能边界和验收标准，AI 辅助编写代码、测试与文档。GitHub Actions 在 Linux 和 Windows 上运行格式检查、编译检查、接口核对和原生测试，Linux 另运行 CLI 端到端验收。[CI 工作流](.github/workflows/ci.yml) · [版本更新记录](CHANGELOG.md)
