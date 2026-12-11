@@ -30,13 +30,18 @@ fn term_boundary(c : Int32) -> Bool {
 }
 
 ///|
-/// Whether the code unit at `at` ends the current token. A `.` or `:` followed
+/// Whether the character at `at` ends the current token. A `.` or `:` followed
 /// by an ASCII letter or digit joins a domain or identifier, so `github.com`
 /// and `github:8080` stay whole tokens; anywhere else it ends a term, so
 /// `用github.` and `备注github:` are checked. Quotes never belong to a term,
 /// so the quoted `"github"` is checked as well.
-fn term_separator(source : String, at : Int32, limit : Int32) -> Bool {
-  let c = source.code_unit_at(at).to_int()
+fn term_separator(
+  source : String,
+  ch : Char,
+  at : Int32,
+  limit : Int32,
+) -> Bool {
+  let c = ch.to_int()
   if c == 34 || c == 39 {
     return true
   }
@@ -128,13 +133,19 @@ fn terminology_in_ranges(
   for range in ranges {
     let mut i = range.start
     while i < range.end {
-      if term_separator(source, i, range.end) {
-        i = i + 1
+      let first = source.get_char(i).unwrap_or('\u{FFFD}')
+      if term_separator(source, first, i, range.end) {
+        i = i + first.utf16_len()
         continue
       }
       let start = i
-      while i < range.end && !term_separator(source, i, range.end) {
-        i = i + 1
+      i = i + first.utf16_len()
+      while i < range.end {
+        let ch = source.get_char(i).unwrap_or('\u{FFFD}')
+        if term_separator(source, ch, i, range.end) {
+          break
+        }
+        i = i + ch.utf16_len()
       }
       let token = source[start:i].to_owned()
       // All supported spellings are ASCII and have the same length as their corrections.

@@ -19,6 +19,20 @@ test "a casing-only problem has a real line and UTF-16 column" {
 }
 
 ///|
+test "supplementary Han separates terms on either side at UTF-16 offsets" {
+  let source = "正文\r\n\r\n𠮷github𠮷moonbit𠮷"
+  let issues = @moonprose.check_terminology(source)
+  assert_eq(
+    issues.map(term => (term.start, term.end, term.line, term.column)),
+    [(8, 14, 3, 3), (16, 23, 3, 11)],
+  )
+  assert_eq(
+    @moonprose.fix_prose(source),
+    "正文\r\n\r\n𠮷 GitHub 𠮷 MoonBit 𠮷",
+  )
+}
+
+///|
 test "team dictionary overrides casing and respects Markdown and line filters" {
   guard @moonprose.TermDictionary::parse(
       "\u{FEFF}# team terms\r\nOpenAI\r\nGithub\r\n",
