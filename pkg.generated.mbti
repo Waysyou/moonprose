@@ -4,8 +4,6 @@ package "Waysyou/moonprose"
 // Values
 pub fn check_prose(String) -> Array[Diagnostic]
 
-pub fn check_prose_lines(String, Array[Int32]) -> Array[Diagnostic]
-
 pub fn check_prose_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32], headings? : Bool) -> Array[Diagnostic]
 
 pub fn check_spacing(String) -> Array[SpacingIssue]
@@ -13,8 +11,6 @@ pub fn check_spacing(String) -> Array[SpacingIssue]
 pub fn check_terminology(String) -> Array[TermIssue]
 
 pub fn fix_prose(String) -> String
-
-pub fn fix_prose_lines(String, Array[Int32]) -> String
 
 pub fn fix_prose_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> String
 
@@ -35,8 +31,6 @@ pub fn project_name() -> String
 pub fn prose_diff(String) -> String
 
 pub fn prose_diff_for_path(String, String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> String
-
-pub fn prose_diff_lines(String, Array[Int32]) -> String
 
 pub fn prose_diff_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> String
 

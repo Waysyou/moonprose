@@ -29,7 +29,7 @@ pub fn check_prose_with(
   let diagnostics : Array[Diagnostic] = []
   for issue in spacing_in_ranges(source, ranges) {
     diagnostics.push({
-      rule: "spacing/cjk-latin",
+      rule: "cjk-spacing",
       line: issue.line,
       column: issue.column,
       start: issue.offset,
@@ -40,7 +40,7 @@ pub fn check_prose_with(
   }
   for issue in terminology_in_ranges(source, ranges, dictionary?) {
     diagnostics.push({
-      rule: "terminology/casing",
+      rule: "terminology",
       line: issue.line,
       column: issue.column,
       start: issue.start,
@@ -59,12 +59,4 @@ pub fn check_prose_with(
     }
     None => diagnostics
   }
-}
-
-///|
-pub fn check_prose_lines(
-  source : String,
-  allowed_lines : Array[Int32],
-) -> Array[Diagnostic] {
-  check_prose_with(source, allowed_lines~)
 }
