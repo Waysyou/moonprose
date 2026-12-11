@@ -22,10 +22,60 @@ pub fn check_prose_with(
   allowed_lines? : Array[Int32],
   headings~ : Bool = false,
 ) -> Array[Diagnostic] {
+  check_prose_with_coverage(source, dictionary?, allowed_lines?, headings~).diagnostics
+}
+
+///|
+/// Diagnostics and the number of non-blank prose fragments selected for checking.
+pub struct ProseCheck {
+  diagnostics : Array[Diagnostic]
+  prose_blocks : Int32
+  skipped_reason : String?
+}
+
+///|
+pub fn check_prose_with_coverage(
+  source : String,
+  dictionary? : TermDictionary,
+  allowed_lines? : Array[Int32],
+  headings~ : Bool = false,
+) -> ProseCheck {
   if allowed_lines is Some(lines) && lines.is_empty() {
-    return []
+    return {
+      diagnostics: [],
+      prose_blocks: 0,
+      skipped_reason: Some("no selected lines"),
+    }
   }
-  let ranges = prose_ranges_for_check(source, headings)
+  guard markdown_start(source) is Some(start) else {
+    return {
+      diagnostics: [],
+      prose_blocks: 0,
+      skipped_reason: Some("unclosed frontmatter"),
+    }
+  }
+  let ranges = prose_ranges_for_check(source, headings, start~).filter(range => {
+    !source[range.start:range.end].trim().is_empty()
+  })
+  let ranges = match allowed_lines {
+    Some(lines) => {
+      let allowed = @set.Set(lines)
+      let position = SourcePosition::new(source)
+      ranges.filter(range => {
+        let (line, _) = position.at(range.start)
+        allowed.contains(line)
+      })
+    }
+    None => ranges
+  }
+  if ranges.is_empty() {
+    let reason = if allowed_lines is Some(_) {
+      "no supported prose in the selected lines"
+    } else {
+      "no supported top-level single-line prose"
+    }
+    return { diagnostics: [], prose_blocks: 0, skipped_reason: Some(reason), }
+  }
   let diagnostics : Array[Diagnostic] = []
   for issue in spacing_in_ranges(source, ranges) {
     diagnostics.push({
@@ -52,11 +102,5 @@ pub fn check_prose_with(
   // Source offsets order lines and columns too. At the same offset the
   // stable sort keeps insertions before replacements that consume text.
   diagnostics.mut_view().stable_sort_by((a, b) => a.start.compare(b.start))
-  match allowed_lines {
-    Some(lines) => {
-      let allowed = @set.Set(lines)
-      diagnostics.filter(issue => allowed.contains(issue.line))
-    }
-    None => diagnostics
-  }
+  { diagnostics, prose_blocks: ranges.length(), skipped_reason: None, }
 }

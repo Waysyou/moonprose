@@ -39,7 +39,7 @@ moon run cmd/main -- diff examples/terminology.md
 从仓库根目录运行原生 CLI。三个子命令均支持按全文件或选定行处理。
 
 ```text
-moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--format text|json | --json]
+moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--require-prose] [--format text|json | --json]
 moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
 moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
 ```
@@ -49,6 +49,7 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 | `--lines SPEC` | 选择从 1 开始的行号和闭区间，例如 `1,3-5`。最多选择 100 万个不同的行号。 |
 | `--changed-from DIFF_FILE` | 从 UTF-8 统一 diff 中匹配目标文件，只选择新侧 `+` 行，包括替换后的行。全文仍参与 Markdown 解析。 |
 | `--require-target` | 和 `--changed-from` 一起用，要求补丁的新侧文件头匹配目标路径，且该文件至少有一个完整 hunk。空补丁、路径不匹配或目标补丁块不完整时退出 `2`。 |
+| `--require-prose` | 仅用于 `check`。选定范围内没有可检查的正文片段时，说明原因并退出 `2`。 |
 | `--dict FILE` | UTF-8 团队术语词典，每行写一个期望拼法，例如 `OpenAI` 或 `NodeJS`。可用空行和以 `#` 开头的注释。 |
 | `--headings` | 仅用于 `check`。额外报告顶层单行纯文本 ATX 标题（`#` 到 `######`）的排版问题，可与词典和行过滤一起用。 |
 | `--format text\|json` | 仅用于 `check`，默认为 `text`，每个问题输出一行。输入与行过滤参数均有效时，JSON 模式输出一个报告对象。 |
@@ -61,6 +62,8 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 两种行过滤参数互斥。`--format` 和 `--json` 合计最多指定一次。`--changed-from` 应使用与 diff 新侧对应的文件内容和相对路径。可用 `git diff -U0` 生成统一 diff。默认模式下，补丁未包含目标路径，或匹配的 hunk 均有效且没有新增或修改行时，`check` 报告 0 个问题，`diff` 无输出，`fix` 原样导出。
 
 如果 CI 明确要求检查某个改动过的文件，可添加 `--require-target`。匹配到目标文件但只删除其中的行时，仍按零条变更行处理。
+
+如果 CI 要求实际检查到正文，请加 `--require-prose`。它按 `--lines` 或 `--changed-from` 筛选后的范围判断。纯表格、列表、引用、折行段落、只删行的补丁等都可能没有可检查片段。用补丁筛选时可同时加 `--require-target`，以便在文件路径没匹配时看到明确的补丁错误。
 
 在 Git 仓库根目录生成和应用补丁。选择当前目录下的文件，补丁头会记录相对路径，支持中文和空格。下面用 Bash 或 Git Bash 运行，先验证再应用。
 
@@ -76,9 +79,11 @@ git apply --unidiff-zero spacing.patch
 | --- | --- |
 | `0` | `check` 没有发现问题，或 `diff` / `fix` 成功。 |
 | `1` | `check` 发现问题，适用于 text 和 JSON 模式。 |
-| `2` | 用法错误、非法行号范围、目标文件的 hunk 损坏或截断、严格模式未匹配到完整的目标补丁块、读取或写入文件失败，或 `fix` 拒绝覆盖已有路径。 |
+| `2` | 用法错误、非法行号范围、目标文件的 hunk 损坏或截断、严格模式未匹配到完整的目标补丁块、`--require-prose` 未检查到正文、读取或写入文件失败，或 `fix` 拒绝覆盖已有路径。 |
 
-JSON 报告含 `file`、`status`、`issue_count` 和 `issues`。每条问题含 `rule`（`cjk-spacing` 或 `terminology`）、`line`、`column`、`start`、`end`、`message` 和 `replacement`。`line` 和 `column` 从 1 开始，列号按 UTF-16 单元计数。`start` 和 `end` 是原文中从 0 开始的半开区间 `[start, end)`，也按 UTF-16 单元计数。插入空格时两者相等。没有问题时，`status` 为 `clean`、`issue_count` 为 `0`、`issues` 为 `[]`。有问题时，`status` 为 `issues`。退出码 `2` 的文本错误写入标准错误流（stderr），标准输出（stdout）为空。
+CLI 的 JSON 报告含 `file`、`status`、`issue_count`、`issues` 和 `prose_blocks`。`prose_blocks` 是选定行内实际检查的非空白文本片段数，同一段落可以含多个片段。该值为 `0` 时，报告额外给出 `skipped_reason`，例如 `unclosed frontmatter`。默认模式下，`clean` 和退出码 `0` 表示没有报告问题，请结合 `prose_blocks` 判断是否实际检查到了正文。
+
+每条问题含 `rule`（`cjk-spacing` 或 `terminology`）、`line`、`column`、`start`、`end`、`message` 和 `replacement`。`line` 和 `column` 从 1 开始，列号按 UTF-16 单元计数。`start` 和 `end` 是原文中从 0 开始的半开区间 `[start, end)`，也按 UTF-16 单元计数。插入空格时两者相等。没有问题时，`issue_count` 为 `0`、`issues` 为 `[]`。有问题时，`status` 为 `issues`。退出码 `2` 的文本错误写入标准错误流（stderr），标准输出（stdout）为空。
 
 ## 本地复现
 

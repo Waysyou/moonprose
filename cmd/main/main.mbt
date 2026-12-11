@@ -1,6 +1,6 @@
 ///|
 priv enum Command {
-  Check(ReportFormat)
+  Check(ReportFormat, require_prose~ : Bool)
   Diff
   Fix(String)
 }
@@ -29,6 +29,7 @@ fn parse_args(
   let mut dictionary : String? = None
   let mut headings = false
   let mut require_target = false
+  let mut require_prose = false
   let mut index = 2
   while index < args.length() {
     let arg = args[index]
@@ -70,6 +71,16 @@ fn parse_args(
         require_target = true
         continue
       }
+      "--require-prose" => {
+        guard args[1] == "check" else {
+          return Err("--require-prose is only available for check")
+        }
+        guard !require_prose else {
+          return Err("Use at most one --require-prose")
+        }
+        require_prose = true
+        continue
+      }
       "--dict" => {
         guard dictionary is None else { return Err("Use at most one --dict") }
       }
@@ -105,7 +116,7 @@ fn parse_args(
     filter = ChangedFrom(diff_file, require_target=true)
   }
   let command = match (args[1], paths.length()) {
-    ("check", 1) => Check(format.unwrap_or(Text))
+    ("check", 1) => Check(format.unwrap_or(Text), require_prose~)
     ("diff", 1) => Diff
     ("fix", 2) => Fix(paths[1])
     _ => return Err("Invalid command or number of paths")
@@ -124,7 +135,7 @@ async fn cli_error(message : String) -> Unit {
 ///|
 async fn usage_error(message : String) -> Unit {
   let usage =
-    #|Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--format text|json | --json]
+    #|Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--require-prose] [--format text|json | --json]
     #|       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
     #|       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
   cli_error(message + "\n" + usage)
@@ -228,21 +239,25 @@ async fn main {
     }
   }
   match command {
-    Check(format) => {
-      let issues = @moonprose.check_prose_with(
+    Check(format, require_prose~) => {
+      let report = @moonprose.check_prose_with_coverage(
         source,
         dictionary?,
         allowed_lines?=allowed,
         headings~,
       )
+      if require_prose && report.skipped_reason is Some(reason) {
+        cli_error("No prose checked in \{path}: \{reason}")
+        return
+      }
       match format {
         Text =>
-          for issue in issues {
+          for issue in report.diagnostics {
             println("\{path}:\{issue.line}:\{issue.column}: \{issue.message}")
           }
-        Json => println(@moonprose.format_diagnostics_json(path, issues))
+        Json => println(report.to_report_json(path~))
       }
-      if !issues.is_empty() {
+      if !report.diagnostics.is_empty() {
         @sys.exit(1)
       }
     }
