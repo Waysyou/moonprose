@@ -40,7 +40,7 @@ jobs:
           if not binary.exists():
               binary = binary.with_suffix("")
 
-          def cli(status, *args, cwd=None, raw=False):
+          def cli(status, *args, cwd=None, raw=False, warning=None):
               result = subprocess.run(
                   [binary, *args], cwd=cwd, capture_output=True
               )
@@ -48,6 +48,10 @@ jobs:
               if status == 2:
                   assert not result.stdout and result.stderr, (args, result)
                   output = result.stderr
+              elif warning is not None:
+                  assert status == 0 and args[0] == "check" and not result.stdout, (args, result)
+                  assert result.stderr == f"Warning: No prose checked in {args[1]}: {warning}\n".encode(), (args, result)
+                  output = result.stdout
               else:
                   assert not result.stderr, (args, result.stderr)
                   output = result.stdout
@@ -111,12 +115,18 @@ jobs:
               ):
                   doc = tmp / filename
                   doc.write_bytes(body.encode("utf-8"))
+                  cli(0, "check", doc, warning=reason)
                   coverage = json.loads(cli(0, "check", doc, "--json"))
                   assert coverage["status"] == "clean" and coverage["issues"] == [], coverage
                   assert coverage["prose_blocks"] == 0 and coverage["skipped_reason"] == reason, coverage
                   for report_format in ((), ("--json",)):
                       message = cli(2, "check", doc, "--require-prose", *report_format)
                       assert "No prose checked" in message and reason in message, message
+                  out = tmp / ("copy-" + filename)
+                  assert reason in cli(2, "fix", doc, out, "--require-prose")
+                  assert not out.exists() and not list(tmp.glob(".moonprose-*.tmp"))
+                  cli(0, "fix", doc, out)
+                  assert out.read_bytes() == doc.read_bytes() == body.encode("utf-8")
 
               mixed = tmp / "mixed.md"
               mixed.write_bytes("用github写文档。\r\n\r\n- 用github写文档。\r\n".encode("utf-8"))
@@ -126,6 +136,16 @@ jobs:
               assert excluded["prose_blocks"] == 0 and excluded["status"] == "clean", excluded
               assert excluded["skipped_reason"] == "no supported prose in the selected lines", excluded
               assert "no supported prose in the selected lines" in cli(2, "check", mixed, "--lines", "3", "--require-prose")
+              fixed_mixed = tmp / "fixed-mixed.md"
+              cli(0, "check", mixed, "--format", "text", "--lines", "3", warning=excluded["skipped_reason"])
+              assert excluded["skipped_reason"] in cli(2, "fix", mixed, fixed_mixed, "--lines", "3", "--require-prose")
+              assert not fixed_mixed.exists()
+              cli(0, "fix", mixed, fixed_mixed, "--require-prose")
+              assert fixed_mixed.read_bytes() == "用 GitHub 写文档。\r\n\r\n- 用github写文档。\r\n".encode()
+              assert not cli(0, "check", fixed_mixed, "--require-prose")
+              clean_copy = tmp / "clean-copy.md"
+              cli(0, "fix", fixed_mixed, clean_copy, "--require-prose")
+              assert clean_copy.read_bytes() == fixed_mixed.read_bytes()
 
               def apply_patch(patch_bytes):
                   command = ["git", "-c", "core.autocrlf=false", "apply", "--unidiff-zero"]
@@ -223,7 +243,7 @@ jobs:
               heading_doc = tmp / "heading.md"
               heading_bytes = "# 用github发版 ##\r\n\r\n~~~md\r\n# 中文github\r\n~~~\r\n".encode("utf-8")
               heading_doc.write_bytes(heading_bytes)
-              assert not cli(0, "check", heading_doc)
+              cli(0, "check", heading_doc, warning=no_prose)
               heading_report = json.loads(cli(1, "check", heading_doc, "--headings", "--require-prose", "--json"))
               assert [issue["line"] for issue in heading_report["issues"]] == [1, 1, 1]
               assert heading_report["prose_blocks"] == 1, heading_report
@@ -237,6 +257,7 @@ jobs:
               absent_report = json.loads(cli(0, "check", pr, "--changed-from", absent, "--json"))
               assert absent_report["status"] == "clean" and absent_report["issues"] == []
               assert absent_report["prose_blocks"] == 0 and absent_report["skipped_reason"] == "no selected lines"
+              cli(0, "check", pr, "--changed-from", absent, warning="no selected lines")
 
               strict = ("--require-target", "--changed-from", absent)
               rejected_target = tmp / "missing-target.md"
@@ -256,6 +277,9 @@ jobs:
               assert delete_report["status"] == "clean" and delete_report["issues"] == []
               assert delete_report["prose_blocks"] == 0 and delete_report["skipped_reason"] == "no selected lines"
               assert "no selected lines" in cli(2, "check", pr, "--changed-from", deletion, "--require-target", "--require-prose")
+              cli(0, "check", pr, "--changed-from", deletion, "--require-target", warning="no selected lines")
+              assert "no selected lines" in cli(2, "fix", pr, rejected_target, "--changed-from", deletion, "--require-target", "--require-prose")
+              assert not rejected_target.exists()
 
               truncated = tmp / "truncated.diff"
               truncated.write_bytes(

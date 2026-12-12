@@ -27,8 +27,7 @@ fn diagnostic_report_fields(
 
 ///|
 /// Writes a compact UTF-8-ready report in the supplied diagnostic order.
-/// `prose_blocks` adds the coverage fields, so a caller that holds only a
-/// diagnostic array can still emit the same shape as the CLI.
+/// Each optional coverage field is included independently when supplied.
 pub fn format_diagnostics_json(
   path : String,
   diagnostics : Array[Diagnostic],
@@ -38,9 +37,9 @@ pub fn format_diagnostics_json(
   let fields = diagnostic_report_fields(path, diagnostics)
   if prose_blocks is Some(count) {
     fields.set("prose_blocks", Json::number(count.to_double()))
-    if skipped_reason is Some(reason) {
-      fields.set("skipped_reason", Json::string(reason))
-    }
+  }
+  if skipped_reason is Some(reason) {
+    fields.set("skipped_reason", Json::string(reason))
   }
   Json::object(fields).stringify()
 }

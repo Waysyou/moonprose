@@ -30,7 +30,7 @@ test "valid command combinations preserve filters and output paths" {
     ])
     is Ok(
       (
-        Fix("new.md"),
+        Fix("new.md", require_prose=false),
         "doc.md",
         ChangedFrom("pr.diff", require_target=false),
         None,
@@ -52,6 +52,24 @@ test "valid command combinations preserve filters and output paths" {
         false,
       ),
     ),
+  )
+}
+
+///|
+test "strict export accepts a dictionary and rejects duplicate flags" {
+  assert_true(
+    parse_args([
+      "moonprose", "fix", "--require-prose", "a.md", "b.md", "--dict", "team.txt",
+    ])
+    is Ok(
+      (Fix("b.md", require_prose=true), "a.md", All, Some("team.txt"), false),
+    ),
+  )
+  assert_true(
+    parse_args([
+      "moonprose", "fix", "a.md", "b.md", "--require-prose", "--require-prose",
+    ])
+    is Err("Use at most one --require-prose"),
   )
 }
 
@@ -82,7 +100,7 @@ test "argument matrix rejects incompatible, duplicate, missing and extra argumen
     (["diff", "doc.md", "--json"], "--json is only available for check"),
     (
       ["diff", "doc.md", "--require-prose"],
-      "--require-prose is only available for check",
+      "--require-prose is only available for check and fix",
     ),
     (
       ["check", "doc.md", "--require-prose", "--require-prose"],

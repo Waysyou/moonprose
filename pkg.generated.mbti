@@ -16,6 +16,8 @@ pub fn fix_prose(String) -> String
 
 pub fn fix_prose_with(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> String
 
+pub fn fix_prose_with_coverage(String, dictionary? : TermDictionary, allowed_lines? : Array[Int32]) -> (String, ProseCheck)
+
 pub fn fix_spacing(String) -> String
 
 pub fn format_diagnostics_json(String, Array[Diagnostic], prose_blocks? : Int32, skipped_reason? : String) -> String
