@@ -1,10 +1,50 @@
 # moonprose
 
-moonprose 是用 MoonBit 编写的中文 Markdown 排版检查器，适合在提交前或 PR 评审时发现正文中的间距和术语大小写问题。它用 Markdown 解析器定位原文，只对已确认的文本片段生成最小改动，不重新序列化文档。
+[![MoonBit CI](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml)
+[![Mooncakes 0.1.1](https://img.shields.io/badge/Mooncakes-0.1.1-6750A4)](https://mooncakes.io/docs/Waysyou/moonprose@0.1.1)
+[![MIT License](https://img.shields.io/badge/license-MIT-287D60)](LICENSE)
+
+**检查中文 Markdown 的间距和术语大小写，按需只处理 PR 改动的行。** moonprose 用 MoonBit 解析 Markdown，定位正文后直接修改原文片段。可以先看补丁，再导出新文件，原稿保留。
+
+```diff
+-用github发布3份文档。命令是 `git status`。
++用 GitHub 发布 3 份文档。命令是 `git status`。
+```
+
+上例补了四个空格，把 `github` 改为 `GitHub`，行内命令保持原样。默认只检查顶层单行正文，跳过列表、表格、引用和代码块。[查看完整范围](#当前支持范围)
+
+[快速开始](#快速开始) · [PR 增量评审](#pr-增量评审) · [GitHub Actions](#github-actions) · [CLI 参数](#cli) · [MoonBit 库示例](README.mbt.md) · [更新记录](CHANGELOG.md)
 
 ## 快速开始
 
-安装 MoonBit 工具链后，在仓库根目录运行示例。`check` 报告排版问题，`diff` 预览修复结果。
+### 从 Mooncakes 安装
+
+安装 [MoonBit 工具链](https://docs.moonbitlang.com/zh-cn/latest/tutorial/tour.html) 后，在一个空目录中运行。下面的命令将程序装到当前目录的 `bin/` 下。
+
+```sh
+moon install Waysyou/moonprose/cmd/main@0.1.1 --bin ./bin
+```
+
+用 Bash 或 Git Bash 创建示例文件。也可以直接将这句话保存为 UTF-8 的 `demo.md`。
+
+```bash
+printf '%s\n' '用github发布3份文档。命令是 `git status`。' > demo.md
+```
+
+命令名是 `main`。Windows PowerShell 用户将 `./bin/main` 换成 `.\bin\main.exe`。逐行执行，第一次检查会报告 5 个问题并退出 `1`。
+
+```sh
+./bin/main check demo.md
+./bin/main diff demo.md
+./bin/main fix demo.md fixed.md
+./bin/main check fixed.md --json --require-prose
+```
+
+最后一条命令应退出 `0`，报告中 `status` 为 `clean`，`issue_count` 为 `0`，`prose_blocks` 为 `2`。再次导出时请换一个文件名，`fix` 拒绝覆盖已有文件。
+
+### 从源码运行
+
+在仓库根目录直接运行自带示例。下文的 CLI 参考以主分支为准。
 
 ```sh
 moon update
@@ -12,11 +52,20 @@ moon run cmd/main -- check examples/terminology.md
 moon run cmd/main -- diff examples/terminology.md
 ```
 
-[完整 CLI 用法](#cli) · [MoonBit 库示例](README.mbt.md) · [版本更新记录](CHANGELOG.md)
+| 没有可检查正文时 | Mooncakes 0.1.1 | 主分支 |
+| --- | --- | --- |
+| `check` 默认文本输出 | 无提示，退出 `0` | 向标准错误流写入警告，退出 `0` |
+| `check --json` | 返回 `prose_blocks: 0` 和跳过原因 | 同左 |
+| `check --require-prose` | 说明原因并退出 `2` | 同左 |
+| `fix --require-prose` | 不支持此选项 | 说明原因并退出 `2`，不创建文件 |
 
 ## PR 增量评审
 
 全文件检查会把历史正文的问题也列出来。传入 `--changed-from`，评审范围就收窄到本次 PR 新增或修改的顶层单行正文。以下是 `examples/pr_demo.md` 的导出对比。[示例文件](examples/pr_demo.md)
+
+```sh
+moon run cmd/main -- diff examples/pr_demo.md --changed-from examples/pr_demo.diff --require-target
+```
 
 | PR 中的位置 | 修复前 | 导出后 |
 | --- | --- | --- |
@@ -25,6 +74,48 @@ moon run cmd/main -- diff examples/terminology.md
 | 改动的围栏代码（第 19 行） | `echo "github产物2份"` | 原样保留 |
 
 `check` 和 `diff` 只读，`fix` 在目标目录完成临时写入后才将文件移到指定路径，拒绝覆盖已有路径。目标文件的 hunk 头或正文不合法，或补丁截断导致行数不足时，三个命令都报错退出 `2`。CI 会收到失败退出码，`fix` 不会创建输出文件。
+
+## GitHub Actions
+
+把下面的工作流保存到使用方仓库的 `.github/workflows/prose.yml`。当 PR 涉及根目录的 `README.md` 时，它只检查该文件新增或修改的正文。示例使用 Mooncakes 0.1.1，检查结果以 JSON 写入任务日志，不改动仓库。
+
+```yaml
+name: Check README prose
+on:
+  pull_request:
+    paths: ['README.md']
+permissions:
+  contents: read
+jobs:
+  prose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - name: Check changed lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          moon install Waysyou/moonprose/cmd/main@0.1.1 --bin "$RUNNER_TEMP/moonprose"
+          git diff --no-color --no-renames -U0 "$BASE_SHA" HEAD -- README.md > "$RUNNER_TEMP/readme.diff"
+          cli="$RUNNER_TEMP/moonprose/main"
+          if [ -f "$cli.exe" ]; then cli="$cli.exe"; fi
+          "$cli" check README.md --json --require-target \
+            --changed-from "$RUNNER_TEMP/readme.diff"
+```
+
+工作流比较 PR 的目标分支提交和 GitHub 检出的合并结果。发现排版问题时退出 `1`。目标文件被删除、补丁无法匹配或读取失败时，任务也会失败。仅删除部分行或只改代码块时，允许零片段并在 JSON 中说明原因。若团队要求每次都检查到正文，给最后一条命令加上 `--require-prose`。
+
+## 验证结果
+
+| 验证方式 | 结果 |
+| --- | --- |
+| [真实文档抽样](docs/validation.md) | 6 个开源项目的 16 份文档，共 6,664 行。检查了 1,703 个正文片段，在 2 份文档中提出 8 处空格建议。 |
+| [模拟 PR](docs/validation.md#只改-pr-新增的正文) | 在每份文档副本末尾追加相同的测试内容。16 次共检出 80 条预设问题，历史段落与六类受保护内容均未改动。 |
+| [命令行基准](docs/benchmarks.md) | Windows 11、Ryzen 7 7735H 上，`f7581ef` 检查 5 MiB 合成文档并输出 JSON，五次运行的中位耗时约 236 毫秒。 |
 
 ## 当前支持范围
 
@@ -109,7 +200,10 @@ moon build --debug --target native
 moon test
 ```
 
-下面用 Bash 或 Windows Git Bash 运行三个示例。临时输出在 Git 忽略的 `_build/_tmp` 下。
+<details>
+<summary>用 Bash 或 Windows Git Bash 核对三个示例的退出码和导出结果</summary>
+
+临时输出在 Git 忽略的 `_build/_tmp` 下。
 
 ```bash
 expect_status() {
@@ -140,6 +234,8 @@ expect_status 2 "$cli" fix examples/pr_demo.md "$tmp/examples/pr_demo.md" --chan
 ```
 
 PR 示例在第 14、16 行报告 10 个问题。导出后在临时目录中用相同的相对路径 `examples/pr_demo.md` 复查，补丁仍能匹配文件，报告变为 `clean`。
+
+</details>
 
 ## 许可证与署名
 
