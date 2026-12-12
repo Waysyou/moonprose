@@ -1,4 +1,16 @@
 ///|
+test "Git additions use LF coordinates even after standalone CR" {
+  let source = "前言。\r\r历史github。\n\n新增moonbit。\r\n\n末尾"
+  assert_eq(logical_diff_lines(source, [2, 3, 5]), Ok([4, 5, 7]))
+  assert_eq(logical_diff_lines(source, []), Ok([]))
+  assert_true(logical_diff_lines(source, [1]) is Err(_))
+  assert_true(logical_diff_lines(source, [3, 6]) is Err(_))
+  assert_true(logical_diff_lines("", [1]) is Err(_))
+  assert_true(logical_diff_lines("a\n", [2]) is Err(_))
+  assert_eq(logical_diff_lines("a\r\nb\nc\r", [1, 2, 3]), Ok([1, 2, 3]))
+}
+
+///|
 test "valid command combinations preserve filters and output paths" {
   guard parse_args([
       "moonprose", "check", "--headings", "原文.md", "--dict", "词典.txt", "--lines",

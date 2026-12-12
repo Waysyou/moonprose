@@ -152,6 +152,31 @@ jobs:
                   subprocess.run([*command, "--check"], input=patch_bytes, cwd=tmp, check=True)
                   subprocess.run(command, input=patch_bytes, cwd=tmp, check=True)
 
+              # Git numbers LF lines. The prose scanner also counts standalone CR.
+              doc = tmp / "mixed-cr.md"
+              changes = tmp / "changes.diff"
+              selected = ("--changed-from", changes, "--require-target")
+              for index, prefix in enumerate(("前言。\r\r历史github。\n\n", "前言。\r\r历史正常。\n\n", "前言。\r\r")):
+                  doc.write_bytes((prefix + "旧文。\n").encode())
+                  git = ["git", "-c", "core.autocrlf=false"]
+                  subprocess.run([*git, "add", doc.name], cwd=tmp, check=True)
+                  new = (prefix + "新增moonbit。\n").encode()
+                  doc.write_bytes(new)
+                  changes.write_bytes(subprocess.check_output([*git, "diff", "-U0", "--", doc.name], cwd=tmp))
+                  out = tmp / f"cr-{index}.md"
+                  if index == 2:
+                      for args in (("check", doc.name, "--json"), ("fix", doc.name, out), ("diff", doc.name)):
+                          assert "standalone CR" in cli(2, *args, *selected, cwd=tmp)
+                      assert not out.exists() and doc.read_bytes() == new
+                      continue
+                  result = json.loads(cli(1, "check", doc.name, *selected, "--json", "--require-prose", cwd=tmp))
+                  assert {issue["line"] for issue in result["issues"]} == {5}
+                  cli(0, "fix", doc.name, out, *selected, "--require-prose", cwd=tmp)
+                  patch_bytes = cli(0, "diff", doc.name, *selected, cwd=tmp, raw=True)
+                  assert doc.read_bytes() == new and b"@@ -3 +3 @@" in patch_bytes
+                  apply_patch(patch_bytes)
+                  assert doc.read_bytes() == out.read_bytes() == (prefix + "新增 MoonBit。\n").encode()
+
               spacing_fixed = tmp / "spacing.md"
               spacing_patch = cli(0, "diff", spacing, raw=True)
               cli(0, "fix", spacing, spacing_fixed)
