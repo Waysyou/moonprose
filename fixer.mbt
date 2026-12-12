@@ -1,6 +1,6 @@
 ///|
 pub fn fix_prose(source : String) -> String {
-  apply_diagnostics(source, check_prose(source))
+  fix_prose_with(source)
 }
 
 ///|
@@ -9,10 +9,19 @@ pub fn fix_prose_with(
   dictionary? : TermDictionary,
   allowed_lines? : Array[Int32],
 ) -> String {
-  apply_diagnostics(
-    source,
-    check_prose_with(source, dictionary?, allowed_lines?),
-  )
+  fix_prose_with_coverage(source, dictionary?, allowed_lines?).0
+}
+
+///|
+/// Returns the edited text and the check that produced it. Diagnostic offsets
+/// refer to the input. No eligible prose leaves the text unchanged.
+pub fn fix_prose_with_coverage(
+  source : String,
+  dictionary? : TermDictionary,
+  allowed_lines? : Array[Int32],
+) -> (String, ProseCheck) {
+  let report = check_prose_with_coverage(source, dictionary?, allowed_lines?)
+  (apply_diagnostics(source, report.diagnostics), report)
 }
 
 ///|

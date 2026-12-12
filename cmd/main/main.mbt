@@ -2,7 +2,7 @@
 priv enum Command {
   Check(ReportFormat, require_prose~ : Bool)
   Diff
-  Fix(String)
+  Fix(String, require_prose~ : Bool)
 }
 
 ///|
@@ -72,8 +72,8 @@ fn parse_args(
         continue
       }
       "--require-prose" => {
-        guard args[1] == "check" else {
-          return Err("--require-prose is only available for check")
+        guard args[1] == "check" || args[1] == "fix" else {
+          return Err("--require-prose is only available for check and fix")
         }
         guard !require_prose else {
           return Err("Use at most one --require-prose")
@@ -118,17 +118,22 @@ fn parse_args(
   let command = match (args[1], paths.length()) {
     ("check", 1) => Check(format.unwrap_or(Text), require_prose~)
     ("diff", 1) => Diff
-    ("fix", 2) => Fix(paths[1])
+    ("fix", 2) => Fix(paths[1], require_prose~)
     _ => return Err("Invalid command or number of paths")
   }
   Ok((command, paths[0], filter, dictionary, headings))
 }
 
 ///|
-async fn cli_error(message : String) -> Unit {
+async fn write_stderr(message : String) -> Unit {
   @io.Writer::write(@stdio.stderr, @utf8.encode(message + "\n")) catch {
     _ => () // Keep the exit status even if stderr is closed.
   }
+}
+
+///|
+async fn cli_error(message : String) -> Unit {
+  write_stderr(message)
   @sys.exit(2)
 }
 
@@ -137,7 +142,7 @@ async fn usage_error(message : String) -> Unit {
   let usage =
     #|Usage: moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--require-prose] [--format text|json | --json]
     #|       moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
-    #|       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
+    #|       moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--require-prose]
   cli_error(message + "\n" + usage)
 }
 
@@ -182,7 +187,7 @@ async fn main {
       return
     }
   }
-  if command is Fix(output) && @fs.path_exists(output) {
+  if command is Fix(output, ..) && @fs.path_exists(output) {
     cli_error("Output already exists: \{output}")
     return
   }
@@ -246,9 +251,15 @@ async fn main {
         allowed_lines?=allowed,
         headings~,
       )
-      if require_prose && report.skipped_reason is Some(reason) {
-        cli_error("No prose checked in \{path}: \{reason}")
-        return
+      if report.skipped_reason is Some(reason) {
+        let message = "No prose checked in \{path}: \{reason}"
+        if require_prose {
+          cli_error(message)
+          return
+        }
+        if format is Text {
+          write_stderr("Warning: \{message}")
+        }
       }
       match format {
         Text =>
@@ -282,12 +293,16 @@ async fn main {
         @io.Writer::write(@stdio.stdout, @utf8.encode(patch))
       }
     }
-    Fix(output) => {
-      let fixed = @moonprose.fix_prose_with(
+    Fix(output, require_prose~) => {
+      let (fixed, report) = @moonprose.fix_prose_with_coverage(
         source,
         dictionary?,
         allowed_lines?=allowed,
       )
+      if require_prose && report.skipped_reason is Some(reason) {
+        cli_error("No prose checked in \{path}: \{reason}")
+        return
+      }
       write_new_file(output, fixed) catch {
         _ => cli_error("Cannot write \{output}")
       }

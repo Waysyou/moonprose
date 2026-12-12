@@ -41,7 +41,7 @@ moon run cmd/main -- diff examples/terminology.md
 ```text
 moon run cmd/main -- check FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--headings] [--require-prose] [--format text|json | --json]
 moon run cmd/main -- diff FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
-moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE]
+moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF_FILE [--require-target]] [--dict FILE] [--require-prose]
 ```
 
 | 参数 | 行为 |
@@ -49,7 +49,7 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 | `--lines SPEC` | 选择从 1 开始的行号和闭区间，例如 `1,3-5`。最多选择 100 万个不同的行号。 |
 | `--changed-from DIFF_FILE` | 从 UTF-8 统一 diff 中匹配目标文件，只选择新侧 `+` 行，包括替换后的行。全文仍参与 Markdown 解析。 |
 | `--require-target` | 和 `--changed-from` 一起用，要求补丁的新侧文件头匹配目标路径，且该文件至少有一个完整 hunk。空补丁、路径不匹配或目标补丁块不完整时退出 `2`。 |
-| `--require-prose` | 仅用于 `check`。选定范围内没有可检查的正文片段时，说明原因并退出 `2`。 |
+| `--require-prose` | 用于 `check` 和 `fix`。选定范围内没有可检查的正文片段时，说明原因并退出 `2`，`fix` 不创建输出文件。 |
 | `--dict FILE` | UTF-8 团队术语词典，每行写一个期望拼法，例如 `OpenAI` 或 `NodeJS`。可用空行和以 `#` 开头的注释。 |
 | `--headings` | 仅用于 `check`。额外报告顶层单行纯文本 ATX 标题（`#` 到 `######`）的排版问题，可与词典和行过滤一起用。 |
 | `--format text\|json` | 仅用于 `check`，默认为 `text`，每个问题输出一行。输入与行过滤参数均有效时，JSON 模式输出一个报告对象。 |
@@ -63,7 +63,18 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 
 如果 CI 明确要求检查某个改动过的文件，可添加 `--require-target`。匹配到目标文件但只删除其中的行时，仍按零条变更行处理。
 
-如果 CI 要求实际检查到正文，请加 `--require-prose`。它按 `--lines` 或 `--changed-from` 筛选后的范围判断。纯表格、列表、引用、折行段落、只删行的补丁等都可能没有可检查片段。用补丁筛选时可同时加 `--require-target`，以便在文件路径没匹配时看到明确的补丁错误。
+### 怎样判断实际检查了正文
+
+如果选定范围内没有可检查的正文，默认文本模式的 `check` 会在标准错误流（stderr）输出 `Warning: No prose checked`、文件路径和跳过原因，退出码仍为 `0`。`check --json` 把原因写入 JSON，避免重复警告。默认 `fix` 仍会原样导出。
+
+如果 CI 要求至少检查一个片段，请加 `--require-prose`。它按 `--lines` 或 `--changed-from` 筛选后的范围判断。只删行的补丁也可能没有可检查片段。可同时加 `--require-target`，以便在补丁路径没匹配时看到明确的错误。
+
+```sh
+moon run cmd/main -- check examples/pr_demo.md --changed-from examples/pr_demo.diff --require-target --require-prose
+moon run cmd/main -- fix examples/pr_demo.md reviewed.md --changed-from examples/pr_demo.diff --require-target --require-prose
+```
+
+**至少一个片段不代表全文覆盖。** 例如文档包含一段合规正文和一个有拼写问题的列表项，严格检查仍会通过，导出时列表保持原样。只选择该列表项时，严格检查和严格导出都会退出 `2`。正文已合规时，严格导出会正常创建内容相同的新文件。
 
 在 Git 仓库根目录生成和应用补丁。选择当前目录下的文件，补丁头会记录相对路径，支持中文和空格。下面用 Bash 或 Git Bash 运行，先验证再应用。
 
@@ -77,7 +88,7 @@ git apply --unidiff-zero spacing.patch
 
 | 退出码 | 含义 |
 | --- | --- |
-| `0` | `check` 没有发现问题，或 `diff` / `fix` 成功。 |
+| `0` | `check` 在检查范围内没有发现问题（默认模式允许零片段），或 `diff` / `fix` 成功。 |
 | `1` | `check` 发现问题，适用于 text 和 JSON 模式。 |
 | `2` | 用法错误、非法行号范围、目标文件的 hunk 损坏或截断、严格模式未匹配到完整的目标补丁块、`--require-prose` 未检查到正文、读取或写入文件失败，或 `fix` 拒绝覆盖已有路径。 |
 

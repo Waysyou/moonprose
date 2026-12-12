@@ -1,5 +1,11 @@
 # 更新记录
 
+## 未发布
+
+- 文本模式的 `check` 在没有可检查正文时向 stderr 输出警告，保留退出码 `0`。JSON 模式继续在报告中给出原因。
+- `fix --require-prose` 在零片段时退出 `2`，不创建输出文件。库新增 `fix_prose_with_coverage`，同时返回导出文本和本次检查结果。
+- `format_diagnostics_json` 单独收到 `skipped_reason` 时也会保留该字段。
+
 ## 0.1.1 · 2026-12-11
 
 - `check` 的 JSON 报告新增 `prose_blocks`，记录选定行内实际检查的正文片段数；为 `0` 时附带 `skipped_reason`（例如 `unclosed frontmatter`），可区分「检查过没问题」与「没有检查到正文」。退出码默认保持兼容。

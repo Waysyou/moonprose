@@ -8,6 +8,27 @@ test "fix keeps protected markup byte-for-byte and is idempotent" {
 }
 
 ///|
+test "export coverage distinguishes skipped prose from already correct prose" {
+  let source = "用github。\r\n\r\n- 用github。\r\n"
+  let (skipped, empty) = @moonprose.fix_prose_with_coverage(source, allowed_lines=[
+    3,
+  ])
+  assert_eq(skipped, source)
+  assert_eq(empty.prose_blocks, 0)
+  assert_true(empty.skipped_reason is Some(_))
+  let (fixed, report) = @moonprose.fix_prose_with_coverage(source, allowed_lines=[
+    1,
+  ])
+  assert_eq(fixed, "用 GitHub。\r\n\r\n- 用github。\r\n")
+  assert_eq(report.prose_blocks, 1)
+  assert_eq(report.diagnostics.length(), 2)
+  let (unchanged, clean) = @moonprose.fix_prose_with_coverage(fixed)
+  assert_eq(unchanged, fixed)
+  assert_eq(clean.prose_blocks, 1)
+  assert_true(clean.skipped_reason is None && clean.diagnostics.is_empty())
+}
+
+///|
 test "combined fixes are idempotent across term boundaries and line endings" {
   let boundaries = ["", "中", "𠮷", "〇", "😀", " "]
   for left in boundaries {

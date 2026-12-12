@@ -45,7 +45,17 @@ test "JSON escapes paths and every control character while preserving Unicode" {
 ///|
 /// The two-argument form keeps the 0.1.0 shape; supplying coverage adds the
 /// same fields the CLI emits, so both producers stay in sync.
-test "coverage fields appear only when prose_blocks is supplied" {
+test "coverage fields are included independently when supplied" {
+  assert_eq(
+    @moonprose.format_diagnostics_json(
+      "a.md",
+      [],
+      skipped_reason="no selected lines",
+    ),
+    (
+      #|{"file":"a.md","status":"clean","issue_count":0,"issues":[],"skipped_reason":"no selected lines"}
+    ),
+  )
   assert_eq(
     @moonprose.format_diagnostics_json("a.md", [], prose_blocks=3),
     (
