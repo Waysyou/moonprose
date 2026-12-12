@@ -125,14 +125,116 @@ fn prose_ranges_for_check(
             !content.contains("[") &&
             !content.contains("]") &&
             !content.contains("`") {
-            ranges.push({
-              start: start + block_span.from + content_start + span.from,
-              end: start + block_span.from + content_start + span.to,
-            })
+            let base = start + block_span.from + content_start
+            append_editable_text(
+              source,
+              base + span.from,
+              base + span.to,
+              ranges,
+            )
           }
         _ => ()
       }
     }
   }
   ranges
+}
+
+///|
+/// Keep both rules off path components, dotted names and compound identifiers.
+/// Work in original UTF-16 offsets so diagnostics after a name stay aligned.
+fn append_editable_text(
+  source : String,
+  start : Int32,
+  end : Int32,
+  ranges : Array[ProseRange],
+) -> Unit {
+  let mut editable = start
+  let mut token = start
+  for i in start..<=end {
+    let ch = if i < end { source.code_unit_at(i) } else { ' ' }
+    match ch {
+      ' '
+      | '\t'
+      | '　'
+      | ','
+      | '，'
+      | '。'
+      | '、'
+      | '：'
+      | '；'
+      | ';'
+      | '！'
+      | '!'
+      | '？'
+      | '?'
+      | '('
+      | ')'
+      | '（'
+      | '）'
+      | '"'
+      | '\''
+      | '“'
+      | '”'
+      | '‘'
+      | '’'
+      | '《'
+      | '》'
+      | '【'
+      | '】' => {
+        if mixed_name(source[token:i]) {
+          if editable < token {
+            ranges.push({ start: editable, end: token, })
+          }
+          editable = i
+        }
+        token = i + 1
+      }
+      _ => ()
+    }
+  }
+  if editable < end {
+    ranges.push({ start: editable, end, })
+  }
+}
+
+///|
+/// ASCII-only names already stay intact under the term boundary rules.
+fn mixed_name(word : StringView) -> Bool {
+  let mut has_han = false
+  let mut has_ascii = false
+  let mut compound = false
+  let mut alnum_prefix = true
+  let mut i = 0
+  for ch in word {
+    if han(ch.to_int()) {
+      // Protect an ASCII name with a numbered suffix before Han (user2编号).
+      if !has_han &&
+        alnum_prefix &&
+        i > 1 &&
+        word[0] >= 'A' &&
+        word[i - 1] >= '0' &&
+        word[i - 1] <= '9' {
+        return true
+      }
+      has_han = true
+    } else if latin_or_digit(ch.to_int()) {
+      has_ascii = true
+    } else {
+      alnum_prefix = false
+      if ch == '/' ||
+        ch == '_' ||
+        ch == '-' ||
+        (
+          ch == '.' &&
+          i > 0 &&
+          i + 1 < word.length() &&
+          latin_or_digit(word[i + 1].to_int())
+        ) {
+        compound = true
+      }
+    }
+    i = i + ch.utf16_len()
+  }
+  has_han && has_ascii && compound
 }

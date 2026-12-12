@@ -1,4 +1,44 @@
 ///|
+test "plain mixed-script paths and identifiers stay intact beside editable prose" {
+  for
+    name in [
+      "docs/第2章/说明.md", "docs/第2章/示例github文件.md", "./第2章/𠮷github.md",
+      "第2章.md", "github中文.example.org", "字段github_id", "user2编号",
+      "目录/第3版/说明", "docs/第2章/示例github文件.md:23", "用户github-api",
+    ] {
+    let source = "📝 \{name}，用github发布3份。"
+    let expected = "📝 \{name}，用 GitHub 发布 3 份。"
+    assert_eq(@moonprose.fix_prose(name), name)
+    assert_eq(@moonprose.fix_spacing(name), name)
+    assert_true(@moonprose.check_terminology(name).is_empty())
+    assert_eq(@moonprose.fix_prose(source), expected)
+    assert_eq(@moonprose.fix_prose(expected), expected)
+    let hits = @moonprose.check_prose(source)
+    assert_eq(hits.length(), 5)
+    assert_eq(hits[0].start, name.length() + 5)
+  }
+  let text = "变量 user2编号 和 字段github_id。"
+  assert_eq(@moonprose.fix_prose(text), text)
+  assert_eq(
+    @moonprose.fix_prose("用github.结束，版本2发布。"),
+    "用 GitHub.结束，版本 2 发布。",
+  )
+}
+
+///|
+test "details can contain Markdown paragraphs but pre and comments are opaque" {
+  let details = "<details>\n\n中文github\n\n</details>\n"
+  assert_eq(
+    @moonprose.fix_prose(details),
+    "<details>\n\n中文 GitHub\n\n</details>\n",
+  )
+  for
+    block in ["<pre>\n\n中文github\n\n</pre>", "<!--\n\n中文github\n\n-->"] {
+    assert_eq(@moonprose.fix_prose(block), block)
+  }
+}
+
+///|
 test "spacing and terminology leave protected Markdown intact" {
   let protected_markup = [
     "- a\n  - 中文English github\n  使用github开发", "| 中文English | github |\n| --- | --- |\n| 使用github开发 | 中文Node20 |",
