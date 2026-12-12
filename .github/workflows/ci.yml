@@ -147,6 +147,17 @@ jobs:
               cli(0, "fix", fixed_mixed, clean_copy, "--require-prose")
               assert clean_copy.read_bytes() == fixed_mixed.read_bytes()
 
+              path = "docs/第2章/示例github文件.md"
+              (tmp / path).parent.mkdir(parents=True)
+              (tmp / path).write_bytes(b"chapter")
+              names = tmp / "names.md"
+              exported = tmp / "names-fixed.md"
+              names.write_bytes((path + "，用github发布3份。").encode())
+              cli(0, "fix", names, exported, "--require-prose")
+              ref, prose = exported.read_text(encoding="utf-8").split("，")
+              assert ref == path and (tmp / ref).read_bytes() == b"chapter"
+              assert prose == "用 GitHub 发布 3 份。"
+
               def apply_patch(patch_bytes):
                   command = ["git", "-c", "core.autocrlf=false", "apply", "--unidiff-zero"]
                   subprocess.run([*command, "--check"], input=patch_bytes, cwd=tmp, check=True)
