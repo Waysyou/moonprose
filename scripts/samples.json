@@ -1,0 +1,146 @@
+[
+  {
+    "id": "vue1",
+    "repo": "vuejs-translations/docs-zh-cn",
+    "ref": "bde5cf17d6a8f6b05af91a14d4f1834e82446d89",
+    "path": "src/guide/introduction.md",
+    "sha256": "c59e3ea93ab52ba04b0017ff72d700eafd7f521d98601c1fdea861ce74eac918",
+    "blocks": 36,
+    "issues": 0
+  },
+  {
+    "id": "vue2",
+    "repo": "vuejs-translations/docs-zh-cn",
+    "ref": "bde5cf17d6a8f6b05af91a14d4f1834e82446d89",
+    "path": "src/guide/essentials/reactivity-fundamentals.md",
+    "sha256": "34ad3944ca8584ac9f82adf96607139b57b7817652e24bf44c1098c18db3cb3b",
+    "blocks": 110,
+    "issues": 0
+  },
+  {
+    "id": "vue3",
+    "repo": "vuejs-translations/docs-zh-cn",
+    "ref": "bde5cf17d6a8f6b05af91a14d4f1834e82446d89",
+    "path": "src/guide/components/props.md",
+    "sha256": "761b1efcbbe84975510b88b0f53dec64b3e0d9d2f034987e89c4a670e60f414b",
+    "blocks": 84,
+    "issues": 0
+  },
+  {
+    "id": "react1",
+    "repo": "reactjs/zh-hans.react.dev",
+    "ref": "4474b5d1e015f1baac486854d219c0ac4a60dea2",
+    "path": "src/content/learn/index.md",
+    "sha256": "b4bb4df919ff9a1ff729e87937f6b7506401d51ab2ae3ff571ff66cbb91631e6",
+    "blocks": 140,
+    "issues": 0
+  },
+  {
+    "id": "react2",
+    "repo": "reactjs/zh-hans.react.dev",
+    "ref": "4474b5d1e015f1baac486854d219c0ac4a60dea2",
+    "path": "src/content/learn/adding-interactivity.md",
+    "sha256": "af22b091d753e999f563fd4f4863e921831b65f4d597a03ba32b7ece5d6bbdee",
+    "blocks": 47,
+    "issues": 0
+  },
+  {
+    "id": "react3",
+    "repo": "reactjs/zh-hans.react.dev",
+    "ref": "4474b5d1e015f1baac486854d219c0ac4a60dea2",
+    "path": "src/content/learn/installation.md",
+    "sha256": "884b564426d56339b1c19ec1bb2b8cf6d42179295d01883f403e45c37a25baf6",
+    "blocks": 19,
+    "issues": 0
+  },
+  {
+    "id": "rust1",
+    "repo": "rust-lang-cn/book-cn",
+    "ref": "cde74c448e301ce8ac7960a0d3dc879efd83635d",
+    "path": "src/ch01-02-hello-world.md",
+    "sha256": "16e9f15d29a3c2ed1d021459ab5bac0e44ed5283f2747fdd0d99984893a1ff20",
+    "blocks": 69,
+    "issues": 0
+  },
+  {
+    "id": "rust2",
+    "repo": "rust-lang-cn/book-cn",
+    "ref": "cde74c448e301ce8ac7960a0d3dc879efd83635d",
+    "path": "src/ch02-00-guessing-game-tutorial.md",
+    "sha256": "a8bfb6dbfe83a9cc8f992b9b627d969c442b73ac02517f6f8e70fab2c0aa69c6",
+    "blocks": 286,
+    "issues": 0
+  },
+  {
+    "id": "rust3",
+    "repo": "rust-lang-cn/book-cn",
+    "ref": "cde74c448e301ce8ac7960a0d3dc879efd83635d",
+    "path": "src/ch04-01-what-is-ownership.md",
+    "sha256": "9d05bf34231df2f0f5dbc4061ccb032815d1b5b66d1e3b1f2dcc895da6362e0d",
+    "blocks": 136,
+    "issues": 0
+  },
+  {
+    "id": "moonbit1",
+    "repo": "moonbitlang/moonbit-docs",
+    "ref": "aee08a4f94b97430b89aa09afc393db79e1954e9",
+    "path": "README-zh.md",
+    "sha256": "8b3dc3ee596471b0c0465bf2bfbe910dbba3b5903080b44687048f88b26f5903",
+    "blocks": 6,
+    "issues": 0
+  },
+  {
+    "id": "moonbit2",
+    "repo": "moonbitlang/moonbit-docs",
+    "ref": "aee08a4f94b97430b89aa09afc393db79e1954e9",
+    "path": "CONTRIBUTING-zh.md",
+    "sha256": "e3d43b011b89fc84efd98e6308fddaa53fc332d3de6e61d12a804e41e59a3fbe",
+    "blocks": 9,
+    "issues": 0
+  },
+  {
+    "id": "moonbit3",
+    "repo": "moonbitlang/moonbit-docs",
+    "ref": "aee08a4f94b97430b89aa09afc393db79e1954e9",
+    "path": "moonbit-tour/tour/zh/chapter1_basics/lesson1_variable/index.md",
+    "sha256": "faceb6f62c57c9efa123e3ef33727fcf55b92f471e8f0de39bccf7fdd9210033",
+    "blocks": 7,
+    "issues": 0
+  },
+  {
+    "id": "admin1",
+    "repo": "PanJiaChen/vue-element-admin",
+    "ref": "6858a9ad67483025f6a9432a926beb9327037be3",
+    "path": "README.zh-CN.md",
+    "sha256": "f063f3ce5edc5952cf3785d4a41ca047b9ed76ecdd140d688d5f87c0bba028f1",
+    "blocks": 26,
+    "issues": 0
+  },
+  {
+    "id": "es61",
+    "repo": "ruanyf/es6tutorial",
+    "ref": "d27a751258f25cb4d27de70161d3bcd7fe19251e",
+    "path": "docs/intro.md",
+    "sha256": "de8e4a8f278b4acfa282855671efd4aa84dac9a943b73021f1e721be3ba4a137",
+    "blocks": 93,
+    "issues": 2
+  },
+  {
+    "id": "es62",
+    "repo": "ruanyf/es6tutorial",
+    "ref": "d27a751258f25cb4d27de70161d3bcd7fe19251e",
+    "path": "docs/array.md",
+    "sha256": "32ac480c0b40e063ca4257129642a25e5a52ddb34dc0efa90d8892b20fd3095d",
+    "blocks": 332,
+    "issues": 6
+  },
+  {
+    "id": "es63",
+    "repo": "ruanyf/es6tutorial",
+    "ref": "d27a751258f25cb4d27de70161d3bcd7fe19251e",
+    "path": "docs/async.md",
+    "sha256": "ba098624e39ae1c938ab8b7c1f4eb2f4adead03561d07c3d994c672c15710a45",
+    "blocks": 303,
+    "issues": 0
+  }
+]
