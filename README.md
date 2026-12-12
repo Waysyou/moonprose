@@ -158,5 +158,6 @@ PR 示例在第 14、16 行报告 10 个问题。导出后在临时目录中用�
 | [`cmd/main/`](cmd/main/) | 命令行入口、参数处理和文件导出。 |
 | [`examples/`](examples/) | 间距、术语和 PR 增量评审的可运行示例。 |
 | [CI 工作流](.github/workflows/ci.yml) | Linux 和 Windows 都运行格式检查、编译检查、接口核对和原生测试。Linux 还运行 CLI 端到端验收。 |
+| [真实文档验证](docs/validation.md) · [性能基准](docs/benchmarks.md) | 复现 16 份中文文档的原文检查和模拟 PR，测量不同文件大小下的命令行耗时。 |
 
 本项目为 MoonBit 十二月黑客松作品。人工设定功能边界和验收标准，AI 辅助编写代码、测试与文档。
