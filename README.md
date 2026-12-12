@@ -154,6 +154,8 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 
 如果 CI 明确要求检查某个改动过的文件，可添加 `--require-target`。匹配到目标文件但只删除其中的行时，仍按零条变更行处理。
 
+主分支按 Git 的 LF 行号定位补丁，再换算成正文行号。若选中的 Git 行内有独立 CR，跨越多个正文行，或新增行超出文件范围，三个命令均退出 `2`，`fix` 不导出文件。此时可核对原文后用 `--lines` 指定正文行号。正文行号将 CRLF、LF 和独立 CR 各算作一次换行。
+
 ### 怎样判断实际检查了正文
 
 如果选定范围内没有可检查的正文，默认文本模式的 `check` 会在标准错误流（stderr）输出 `Warning: No prose checked`、文件路径和跳过原因，退出码仍为 `0`。`check --json` 把原因写入 JSON，避免重复警告。默认 `fix` 仍会原样导出。

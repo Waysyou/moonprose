@@ -2,6 +2,8 @@
 
 ## 未发布
 
+- 修复 `--changed-from` 在含独立 CR 的文档中可能选错历史段落的问题。遇到跨多个正文行的变更或越界新增行时拒绝处理。
+
 - 文本模式的 `check` 在没有可检查正文时向 stderr 输出警告，保留退出码 `0`。JSON 模式继续在报告中给出原因。
 - `fix --require-prose` 在零片段时退出 `2`，不创建输出文件。库新增 `fix_prose_with_coverage`，同时返回导出文本和本次检查结果。
 - `format_diagnostics_json` 单独收到 `skipped_reason` 时也会保留该字段。

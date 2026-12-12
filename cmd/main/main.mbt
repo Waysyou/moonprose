@@ -178,6 +178,46 @@ fn patch_path(path : String) -> String? {
 }
 
 ///|
+/// Git counts LF only. Diagnostics and --lines count standalone CR too.
+/// The diff parser returns sorted unique 1-based new-side line numbers.
+fn logical_diff_lines(
+  source : String,
+  added : Array[Int32],
+) -> Result[Array[Int32], String] {
+  if added.is_empty() {
+    return Ok([])
+  }
+  let selected = []
+  let mut git_line = 1
+  let mut logical = 1
+  for i in 0..<source.length() {
+    let wanted = added[selected.length()] == git_line
+    let ch = source.code_unit_at(i)
+    if ch == '\r' &&
+      i + 1 < source.length() &&
+      source.code_unit_at(i + 1) != '\n' {
+      if wanted {
+        return Err(
+          "Git line \{git_line} spans multiple logical lines (standalone CR). Use --lines instead.",
+        )
+      }
+      logical += 1
+    }
+    if ch == '\n' || i + 1 == source.length() {
+      if wanted {
+        selected.push(logical)
+        if selected.length() == added.length() {
+          return Ok(selected)
+        }
+      }
+      git_line += 1
+      logical += 1
+    }
+  }
+  Err("Git line \{added[selected.length()]} is outside the input file")
+}
+
+///|
 async fn main {
   let (command, path, filter, dictionary_file, headings) = match
     parse_args(@env.args()) {
@@ -216,7 +256,7 @@ async fn main {
       } else {
         @moonprose.parse_unified_diff_added_lines_strict(diff, target)
       }
-      match parsed {
+      match parsed.bind(lines => logical_diff_lines(source, lines)) {
         Ok(lines) => Some(lines)
         Err(message) => {
           cli_error("Invalid diff file '\{diff_file}': \{message}")
