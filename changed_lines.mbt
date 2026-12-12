@@ -263,6 +263,7 @@ fn parse_diff_added_lines(
     )
   let mut best_path = ""
   let mut matching_file = false
+  let mut expect_new_header = false
   let mut matched_hunk = false
   let mut hunk : DiffHunk? = None
   let lines : @set.Set[Int32] = @set.Set([])
@@ -290,9 +291,22 @@ fn parse_diff_added_lines(
       }
       hunk = None
     }
-    if line.has_prefix("diff ") || line.has_prefix("--- ") {
+    // Once both counts reach zero no more body lines belong to the hunk.
+    // Outside a hunk, "--- " can start a new file only as part of a header pair.
+    if expect_new_header && !line.has_prefix("+++ ") {
+      return Err("Expected +++ file header at diff line \{line_number}")
+    }
+    expect_new_header = false
+    if line.has_prefix("diff ") || (strict && line == "-- ") {
+      // Git format-patch can end with a mail signature and a version.
+      matching_file = false
+    } else if line.has_prefix("--- ") {
+      expect_new_header = strict && matching_file
       matching_file = false
     } else if line.strip_prefix("+++ ") is Some(header) {
+      if strict && matching_file {
+        return Err("Unexpected +++ header at diff line \{line_number}")
+      }
       matching_file = false
       if new_diff_path(header) is Some(path) &&
         (path == target || (absolute && target.has_suffix("/\{path}"))) {
@@ -303,12 +317,19 @@ fn parse_diff_added_lines(
         }
         matching_file = path == best_path
       }
-    } else if line.has_prefix("@@ ") {
+    } else if line.has_prefix("@@") {
       hunk = parse_hunk_header(line)
       if strict && matching_file && hunk is None {
         return Err("Invalid hunk header at diff line \{line_number}")
       }
+    } else if strict &&
+      matching_file &&
+      (line.has_prefix("+") || line.has_prefix("-") || line.has_prefix(" ")) {
+      return Err("Unexpected hunk body at diff line \{line_number}")
     }
+  }
+  if expect_new_header {
+    return Err("Expected +++ file header at end of diff")
   }
   if strict && matching_file && hunk is Some(pending) {
     return Err(

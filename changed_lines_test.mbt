@@ -110,6 +110,62 @@ test "strict diff parser rejects boundaries within a target hunk" {
 }
 
 ///|
+test "strict parsers reject surplus target lines and broken follow-up headers" {
+  let prefix = "+++ b/topic.md\n@@ -1 +1 @@\n-old\n+new\n"
+  for
+    tail in [
+      "+extra", "-extra", " context", "+", "-", " ", "@@bad@@", "@@", "\\ No newline at end of file\n+extra",
+      "+++ stray", "--- stray",
+    ] {
+    let diff = prefix + tail + "\n"
+    guard @moonprose.parse_unified_diff_added_lines_strict(diff, "topic.md")
+      is Err(_) else {
+      fail("Accepted surplus target text '\{tail}'")
+    }
+    guard @moonprose.parse_unified_diff_added_lines_for_target(diff, "topic.md")
+      is Err(_) else {
+      fail("Accepted surplus target text with required target '\{tail}'")
+    }
+    assert_eq(@moonprose.parse_unified_diff_added_lines(diff, "topic.md"), [1])
+    assert_eq(
+      @moonprose.parse_unified_diff_added_lines_strict(diff, "other.md"),
+      Ok([]),
+    )
+  }
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(
+      "+++ b/topic.md\n@@bad@@\n", "topic.md",
+    ),
+    Err("Invalid hunk header at diff line 2"),
+  )
+}
+
+///|
+test "strict parser preserves valid hunk and file boundaries and mail footers" {
+  let prefix = "+++ b/topic.md\r\n@@ -1 +1 @@ heading\r\n-old\r\n\\ No newline at end of file\r\n+new\r\n\\ No newline at end of file\r\n"
+  for
+    tail in [
+      "", "-- \n2.47.0\n", "--- a/next.md\n+++ b/next.md\n@@ -1 +1 @@\n-old\n+new\n",
+      "diff --git a/next.md b/next.md\n--- a/next.md\n+++ b/next.md\n@@bad@@\n",
+    ] {
+    assert_eq(
+      @moonprose.parse_unified_diff_added_lines_for_target(
+        prefix + tail,
+        "topic.md",
+      ),
+      Ok([1]),
+    )
+  }
+  assert_eq(
+    @moonprose.parse_unified_diff_added_lines_strict(
+      prefix + "@@ -4 +4 @@\n--- old\n+++ new\n",
+      "topic.md",
+    ),
+    Ok([1, 4]),
+  )
+}
+
+///|
 test "strict diff parser rejects an invalid target hunk header" {
   let diff = "+++ b/topic.md\n@@ -1 +bad @@\n-old\n+new\n"
   assert_eq(

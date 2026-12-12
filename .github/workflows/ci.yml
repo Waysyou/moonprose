@@ -334,6 +334,18 @@ jobs:
                   assert '"clean"' not in error, error
               assert not rejected_output.exists()
 
+              # A complete prefix must not hide a malformed tail.
+              malformed = tmp / "surplus.diff"
+              flags = ("--changed-from", malformed, "--require-target")
+              for tail in ("+extra", "-extra", " context", "@@bad@@", "+++ stray", "--- stray"):
+                  malformed.write_bytes(
+                      f"--- a/{pr}\n+++ b/{pr}\n@@ -14 +14 @@\n-old\n+new\n{tail}\n".encode()
+                  )
+                  for args in (("check", pr, "--json", "--require-prose"),
+                               ("diff", pr), ("fix", pr, rejected_output, "--require-prose")):
+                      assert "Invalid diff file" in cli(2, *args, *flags)
+                      assert not rejected_output.exists()
+
           for args in [("diff", pr, "--json"), ("check", pr, "--format", "xml"),
                        ("check", pr, "--json", "--format", "json"), ("check", pr, "--lines", "3-1")]:
               assert "Usage:" in cli(2, *args)
