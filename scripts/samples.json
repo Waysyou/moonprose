@@ -5,7 +5,7 @@
     "ref": "bde5cf17d6a8f6b05af91a14d4f1834e82446d89",
     "path": "src/guide/introduction.md",
     "sha256": "c59e3ea93ab52ba04b0017ff72d700eafd7f521d98601c1fdea861ce74eac918",
-    "blocks": 36,
+    "blocks": 33,
     "issues": 0
   },
   {
@@ -14,7 +14,7 @@
     "ref": "bde5cf17d6a8f6b05af91a14d4f1834e82446d89",
     "path": "src/guide/essentials/reactivity-fundamentals.md",
     "sha256": "34ad3944ca8584ac9f82adf96607139b57b7817652e24bf44c1098c18db3cb3b",
-    "blocks": 110,
+    "blocks": 104,
     "issues": 0
   },
   {
@@ -32,7 +32,7 @@
     "ref": "4474b5d1e015f1baac486854d219c0ac4a60dea2",
     "path": "src/content/learn/index.md",
     "sha256": "b4bb4df919ff9a1ff729e87937f6b7506401d51ab2ae3ff571ff66cbb91631e6",
-    "blocks": 140,
+    "blocks": 128,
     "issues": 0
   },
   {
@@ -41,7 +41,7 @@
     "ref": "4474b5d1e015f1baac486854d219c0ac4a60dea2",
     "path": "src/content/learn/adding-interactivity.md",
     "sha256": "af22b091d753e999f563fd4f4863e921831b65f4d597a03ba32b7ece5d6bbdee",
-    "blocks": 47,
+    "blocks": 46,
     "issues": 0
   },
   {
@@ -50,7 +50,7 @@
     "ref": "4474b5d1e015f1baac486854d219c0ac4a60dea2",
     "path": "src/content/learn/installation.md",
     "sha256": "884b564426d56339b1c19ec1bb2b8cf6d42179295d01883f403e45c37a25baf6",
-    "blocks": 19,
+    "blocks": 13,
     "issues": 0
   },
   {
@@ -59,7 +59,7 @@
     "ref": "cde74c448e301ce8ac7960a0d3dc879efd83635d",
     "path": "src/ch01-02-hello-world.md",
     "sha256": "16e9f15d29a3c2ed1d021459ab5bac0e44ed5283f2747fdd0d99984893a1ff20",
-    "blocks": 69,
+    "blocks": 66,
     "issues": 0
   },
   {
@@ -68,7 +68,7 @@
     "ref": "cde74c448e301ce8ac7960a0d3dc879efd83635d",
     "path": "src/ch02-00-guessing-game-tutorial.md",
     "sha256": "a8bfb6dbfe83a9cc8f992b9b627d969c442b73ac02517f6f8e70fab2c0aa69c6",
-    "blocks": 286,
+    "blocks": 266,
     "issues": 0
   },
   {
@@ -77,7 +77,7 @@
     "ref": "cde74c448e301ce8ac7960a0d3dc879efd83635d",
     "path": "src/ch04-01-what-is-ownership.md",
     "sha256": "9d05bf34231df2f0f5dbc4061ccb032815d1b5b66d1e3b1f2dcc895da6362e0d",
-    "blocks": 136,
+    "blocks": 124,
     "issues": 0
   },
   {
@@ -86,7 +86,7 @@
     "ref": "aee08a4f94b97430b89aa09afc393db79e1954e9",
     "path": "README-zh.md",
     "sha256": "8b3dc3ee596471b0c0465bf2bfbe910dbba3b5903080b44687048f88b26f5903",
-    "blocks": 6,
+    "blocks": 4,
     "issues": 0
   },
   {
@@ -95,7 +95,7 @@
     "ref": "aee08a4f94b97430b89aa09afc393db79e1954e9",
     "path": "CONTRIBUTING-zh.md",
     "sha256": "e3d43b011b89fc84efd98e6308fddaa53fc332d3de6e61d12a804e41e59a3fbe",
-    "blocks": 9,
+    "blocks": 8,
     "issues": 0
   },
   {
@@ -113,7 +113,7 @@
     "ref": "6858a9ad67483025f6a9432a926beb9327037be3",
     "path": "README.zh-CN.md",
     "sha256": "f063f3ce5edc5952cf3785d4a41ca047b9ed76ecdd140d688d5f87c0bba028f1",
-    "blocks": 26,
+    "blocks": 20,
     "issues": 0
   },
   {
@@ -122,7 +122,7 @@
     "ref": "d27a751258f25cb4d27de70161d3bcd7fe19251e",
     "path": "docs/intro.md",
     "sha256": "de8e4a8f278b4acfa282855671efd4aa84dac9a943b73021f1e721be3ba4a137",
-    "blocks": 93,
+    "blocks": 80,
     "issues": 2
   },
   {
@@ -131,7 +131,7 @@
     "ref": "d27a751258f25cb4d27de70161d3bcd7fe19251e",
     "path": "docs/array.md",
     "sha256": "32ac480c0b40e063ca4257129642a25e5a52ddb34dc0efa90d8892b20fd3095d",
-    "blocks": 332,
+    "blocks": 312,
     "issues": 6
   },
   {
@@ -140,7 +140,7 @@
     "ref": "d27a751258f25cb4d27de70161d3bcd7fe19251e",
     "path": "docs/async.md",
     "sha256": "ba098624e39ae1c938ab8b7c1f4eb2f4adead03561d07c3d994c672c15710a45",
-    "blocks": 303,
+    "blocks": 287,
     "issues": 0
   }
 ]

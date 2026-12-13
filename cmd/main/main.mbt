@@ -191,6 +191,7 @@ fn logical_diff_lines(
   let mut git_line = 1
   let mut logical = 1
   for i in 0..<source.length() {
+    // Empty selections return above. The final push below returns immediately.
     let wanted = added[selected.length()] == git_line
     let ch = source.code_unit_at(i)
     if ch == '\r' &&
@@ -256,10 +257,19 @@ async fn main {
       } else {
         @moonprose.parse_unified_diff_added_lines_strict(diff, target)
       }
-      match parsed.bind(lines => logical_diff_lines(source, lines)) {
-        Ok(lines) => Some(lines)
+      let lines = match parsed {
+        Ok(lines) => lines
         Err(message) => {
           cli_error("Invalid diff file '\{diff_file}': \{message}")
+          return
+        }
+      }
+      match logical_diff_lines(source, lines) {
+        Ok(mapped) => Some(mapped)
+        Err(message) => {
+          cli_error(
+            "Cannot map diff lines from '\{diff_file}' to '\{path}': \{message}",
+          )
           return
         }
       }

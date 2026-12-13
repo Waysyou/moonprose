@@ -1,7 +1,7 @@
 # moonprose
 
 [![MoonBit CI](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml)
-[![Mooncakes 0.2.0](https://img.shields.io/badge/Mooncakes-0.2.0-6750A4)](https://mooncakes.io/docs/Waysyou/moonprose@0.2.0)
+[![Mooncakes 0.2.1](https://img.shields.io/badge/Mooncakes-0.2.1-6750A4)](https://mooncakes.io/docs/Waysyou/moonprose@0.2.1)
 [![MIT License](https://img.shields.io/badge/license-MIT-287D60)](LICENSE)
 
 **检查中文 Markdown 的间距和术语大小写，按需只处理 PR 改动的行。** moonprose 用 MoonBit 解析 Markdown，定位正文后直接修改原文片段。可以先看补丁，再导出新文件，原稿保留。
@@ -22,7 +22,7 @@
 安装 [MoonBit 工具链](https://docs.moonbitlang.com/zh-cn/latest/tutorial/tour.html) 后，在一个空目录中运行。下面的命令将程序装到当前目录的 `bin/` 下。
 
 ```sh
-moon install Waysyou/moonprose/cmd/main@0.2.0 --bin ./bin
+moon install Waysyou/moonprose/cmd/main@0.2.1 --bin ./bin
 ```
 
 用 Bash 或 Git Bash 创建示例文件。也可以直接将这句话保存为 UTF-8 的 `demo.md`。
@@ -40,11 +40,11 @@ printf '%s\n' '用github发布3份文档。命令是 `git status`。' > demo.md
 ./bin/main check fixed.md --json --require-prose
 ```
 
-最后一条命令应退出 `0`，报告中 `status` 为 `clean`，`issue_count` 为 `0`，`prose_blocks` 为 `2`。再次导出时请换一个文件名，`fix` 拒绝覆盖已有文件。
+最后一条命令应退出 `0`，报告中 `status` 为 `clean`，`issue_count` 为 `0`，`prose_blocks` 为 `1`。再次导出时请换一个文件名，`fix` 拒绝覆盖已有文件。
 
 ### 从源码运行
 
-在仓库根目录直接运行自带示例。下文的 CLI 参考以 0.2.0 为准。
+在仓库根目录直接运行自带示例。下文的 CLI 参考以 0.2.1 为准。
 
 ```sh
 moon update
@@ -52,7 +52,7 @@ moon run cmd/main -- check examples/terminology.md
 moon run cmd/main -- diff examples/terminology.md
 ```
 
-| 没有可检查正文时 | 0.1.1 | 0.2.0 |
+| 没有可检查正文时 | 0.1.1 | 0.2.1 |
 | --- | --- | --- |
 | `check` 默认文本输出 | 无提示，退出 `0` | 向标准错误流写入警告，退出 `0` |
 | `check --json` | 返回 `prose_blocks: 0` 和跳过原因 | 同左 |
@@ -73,11 +73,11 @@ moon run cmd/main -- diff examples/pr_demo.md --changed-from examples/pr_demo.di
 | 未改动的历史正文（第 10 行） | 历史任务用github归档了12份旧报告。 | 原样保留 |
 | 改动的围栏代码（第 19 行） | `echo "github产物2份"` | 原样保留 |
 
-`check` 和 `diff` 只读，`fix` 在目标目录完成临时写入后才将文件移到指定路径，拒绝覆盖已有路径。目标文件的 hunk 头或正文不合法，或补丁截断导致行数不足时，三个命令都报错退出 `2`。0.2.0 还会拒绝超出声明行数的增删行、上下文行和损坏的后续块头。CI 会收到失败退出码，`fix` 不会创建输出文件。
+`check` 和 `diff` 只读，`fix` 在目标目录完成临时写入后才将文件移到指定路径，拒绝覆盖已有路径。目标文件的 hunk 头或正文不合法，或补丁截断导致行数不足时，三个命令都报错退出 `2`。程序还会拒绝超出声明行数的增删行、上下文行和损坏的后续块头。CI 会收到失败退出码，`fix` 不会创建输出文件。
 
 ## GitHub Actions
 
-把下面的工作流保存到使用方仓库的 `.github/workflows/prose.yml`。当 PR 涉及根目录的 `README.md` 时，它只检查该文件新增或修改的正文。示例使用 Mooncakes 0.2.0，检查结果以 JSON 写入任务日志，不改动仓库。
+把下面的工作流保存到使用方仓库的 `.github/workflows/prose.yml`。当 PR 涉及根目录的 `README.md` 时，它只检查该文件新增或修改的正文。示例使用 Mooncakes 0.2.1，检查结果以 JSON 写入任务日志，不改动仓库。
 
 ```yaml
 name: Check README prose
@@ -99,7 +99,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          moon install Waysyou/moonprose/cmd/main@0.2.0 --bin "$RUNNER_TEMP/moonprose"
+          moon install Waysyou/moonprose/cmd/main@0.2.1 --bin "$RUNNER_TEMP/moonprose"
           git diff --no-color --no-renames -U0 "$BASE_SHA" HEAD -- README.md > "$RUNNER_TEMP/readme.diff"
           cli="$RUNNER_TEMP/moonprose/main"
           if [ -f "$cli.exe" ]; then cli="$cli.exe"; fi
@@ -113,7 +113,7 @@ jobs:
 
 | 验证方式 | 结果 |
 | --- | --- |
-| [真实文档抽样](docs/validation.md) | 6 个开源项目的 16 份文档，共 6,664 行。检查了 1,703 个正文片段，在 2 份文档中提出 8 处空格建议。 |
+| [真实文档抽样](docs/validation.md) | 6 个开源项目的 16 份文档，共 6,664 行。检查了 1,582 个正文片段，在 2 份文档中提出 8 处空格建议。 |
 | [模拟 PR](docs/validation.md#只改-pr-新增的正文) | 在每份文档副本末尾追加相同的测试内容。16 次共检出 80 条预设问题，历史段落与六类受保护内容均未改动。 |
 | [命令行基准](docs/benchmarks.md) | Windows 11、Ryzen 7 7735H 上，`f7581ef` 检查 5 MiB 合成文档并输出 JSON，五次运行的中位耗时约 236 毫秒。 |
 
@@ -123,7 +123,9 @@ jobs:
 
 默认跳过标题。表格单元格、列表项（含嵌套列表）、引用块和多行折行段落均跳过。YAML / TOML frontmatter、围栏和缩进代码块、行内代码、链接及图片内容保持原样。含 `$`、`<`、反斜杠或竖线而可能混有数学公式、HTML、转义或表格语法的段落也会整段跳过。首部疑似 frontmatter 且没有闭合时，扫描会跳过整份文件。
 
-0.2.0 会保护形如 `docs/第2章/说明.md`、`github中文.example.org`、`字段github_id` 和 `user2编号` 的混排名称。例如，`docs/第2章/说明.md，用github发布。` 只修改逗号后的正文。识别以空白和常见标点分隔，可能连同紧贴名称的正文一起跳过。含空格、特殊标点或需要逐字保留的名称请用反引号包裹。
+正文中的 `打开node.js文档并用github发布` 会修成 `打开 node.js 文档并用 GitHub 发布`。两侧有汉字的 `github_api`、`a/b` 等名称可在外侧补空格，名称内部保持原样。版本号如 `2.0` 也能与相邻汉字分开。
+
+混排名称有时无法仅靠字符判断边界。例如 `字段github_id` 可能是完整字段名，`docs/第2章/说明.md` 中的数字也是路径的一部分。遇到这类情况，程序保守跳过该段连续文字，空白或常见标点外的正文仍会检查。这种判断可能漏检，也可能把混排标识符误认成正文。需逐字保留的名称、路径请用反引号包裹。
 
 HTML 的处理取决于 Markdown 分块。`<details>` 内由空行隔开的独立 Markdown 正文仍会检查，折叠标签本身保持原样。`<pre>` 块和 HTML 注释中的文字会跳过。
 
@@ -158,7 +160,7 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 
 如果 CI 明确要求检查某个改动过的文件，可添加 `--require-target`。匹配到目标文件但只删除其中的行时，仍按零条变更行处理。
 
-0.2.0 按 Git 的 LF 行号定位补丁，再换算成正文行号。若选中的 Git 行内有独立 CR，跨越多个正文行，或新增行超出文件范围，三个命令均退出 `2`，`fix` 不导出文件。此时可核对原文后用 `--lines` 指定正文行号。正文行号将 CRLF、LF 和独立 CR 各算作一次换行。
+程序按 Git 的 LF 行号定位补丁，再换算成正文行号。若选中的 Git 行内有独立 CR，跨越多个正文行，或新增行超出文件范围，三个命令均退出 `2`，`fix` 不导出文件。此时可核对原文后用 `--lines` 指定正文行号。正文行号将 CRLF、LF 和独立 CR 各算作一次换行。
 
 ### 怎样判断实际检查了正文
 
@@ -189,7 +191,7 @@ git apply --unidiff-zero spacing.patch
 | `1` | `check` 发现问题，适用于 text 和 JSON 模式。 |
 | `2` | 用法错误、非法行号范围、目标文件的 hunk 损坏或截断、严格模式未匹配到完整的目标补丁块、`--require-prose` 未检查到正文、读取或写入文件失败，或 `fix` 拒绝覆盖已有路径。 |
 
-CLI 的 JSON 报告含 `file`、`status`、`issue_count`、`issues` 和 `prose_blocks`。`prose_blocks` 是选定行内实际检查的非空白文本片段数，同一段落可以含多个片段。该值为 `0` 时，报告额外给出 `skipped_reason`，例如 `unclosed frontmatter`。默认模式下，`clean` 和退出码 `0` 表示没有报告问题，请结合 `prose_blocks` 判断是否实际检查到了正文。
+CLI 的 JSON 报告含 `file`、`status`、`issue_count`、`issues` 和 `prose_blocks`。`prose_blocks` 是选定行内实际检查的文本片段数。片段中需要有受支持的汉字、ASCII 字母或数字，同一段落可以含多个片段。该值为 `0` 时，报告额外给出 `skipped_reason`，例如 `unclosed frontmatter`。排除受保护名称后只剩标点等无可检查字符的内容时，会报告 `no supported letters or digits outside protected names`。默认模式下，`clean` 和退出码 `0` 表示没有报告问题，请结合 `prose_blocks` 判断是否实际检查到了正文。
 
 每条问题含 `rule`（`cjk-spacing` 或 `terminology`）、`line`、`column`、`start`、`end`、`message` 和 `replacement`。`line` 和 `column` 从 1 开始，列号按 UTF-16 单元计数。`start` 和 `end` 是原文中从 0 开始的半开区间 `[start, end)`，也按 UTF-16 单元计数。插入空格时两者相等。没有问题时，`issue_count` 为 `0`、`issues` 为 `[]`。有问题时，`status` 为 `issues`。退出码 `2` 的文本错误写入标准错误流（stderr），标准输出（stdout）为空。
 

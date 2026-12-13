@@ -105,7 +105,10 @@ jobs:
               subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
 
               no_prose = "no supported top-level single-line prose"
+              excluded_text = "no supported letters or digits outside protected names"
               for filename, body, reason in (
+                  ("punctuation.md", "。！？\n", excluded_text),
+                  ("protected-name.md", "docs/第2章/说明.md。\n", excluded_text),
                   ("table.md", "| 标题 |\n| --- |\n| 用github |\n", no_prose),
                   ("list.md", "- 用github写文档。\n", no_prose),
                   ("quote.md", "> 用github写文档。\n", no_prose),
@@ -158,6 +161,14 @@ jobs:
               assert ref == path and (tmp / ref).read_bytes() == b"chapter"
               assert prose == "用 GitHub 发布 3 份。"
 
+              names.write_bytes("打开node.js文档并用github发布3份。\r\n".encode())
+              checked = json.loads(cli(1, "check", names, "--require-prose", "--json"))
+              assert checked["prose_blocks"] == 1 and checked["issue_count"] == 7
+              output = tmp / "inline-fixed.md"
+              cli(0, "fix", names, output, "--require-prose")
+              assert output.read_bytes() == "打开 node.js 文档并用 GitHub 发布 3 份。\r\n".encode()
+              assert not cli(0, "check", output, "--require-prose")
+
               def apply_patch(patch_bytes):
                   command = ["git", "-c", "core.autocrlf=false", "apply", "--unidiff-zero"]
                   subprocess.run([*command, "--check"], input=patch_bytes, cwd=tmp, check=True)
@@ -177,7 +188,8 @@ jobs:
                   out = tmp / f"cr-{index}.md"
                   if index == 2:
                       for args in (("check", doc.name, "--json"), ("fix", doc.name, out), ("diff", doc.name)):
-                          assert "standalone CR" in cli(2, *args, *selected, cwd=tmp)
+                          error = cli(2, *args, *selected, cwd=tmp)
+                          assert "Cannot map diff lines" in error and "standalone CR" in error
                       assert not out.exists() and doc.read_bytes() == new
                       continue
                   result = json.loads(cli(1, "check", doc.name, *selected, "--json", "--require-prose", cwd=tmp))

@@ -26,7 +26,7 @@ pub fn check_prose_with(
 }
 
 ///|
-/// Diagnostics and the number of non-blank prose fragments selected for checking.
+/// Diagnostics and the number of selected text fragments containing rule input.
 pub struct ProseCheck {
   diagnostics : Array[Diagnostic]
   prose_blocks : Int32
@@ -54,7 +54,7 @@ pub fn check_prose_with_coverage(
       skipped_reason: Some("unclosed frontmatter"),
     }
   }
-  let ranges = prose_ranges_for_check(source, headings, start~).filter(range => {
+  let ranges = markdown_text_ranges(source, headings, start~).filter(range => {
     !source[range.start:range.end].trim().is_empty()
   })
   let ranges = match allowed_lines {
@@ -75,6 +75,23 @@ pub fn check_prose_with_coverage(
       "no supported top-level single-line prose"
     }
     return { diagnostics: [], prose_blocks: 0, skipped_reason: Some(reason), }
+  }
+  let ranges = editable_ranges(source, ranges).filter(range => {
+    for ch in source[range.start:range.end] {
+      if han(ch.to_int()) || latin_or_digit(ch.to_int()) {
+        return true
+      }
+    }
+    false
+  })
+  if ranges.is_empty() {
+    return {
+      diagnostics: [],
+      prose_blocks: 0,
+      skipped_reason: Some(
+        "no supported letters or digits outside protected names",
+      ),
+    }
   }
   let diagnostics : Array[Diagnostic] = []
   for issue in spacing_in_ranges(source, ranges) {
