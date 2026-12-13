@@ -1,10 +1,85 @@
 ///|
+test "inline ASCII compounds leave both edges and nearby prose editable" {
+  for
+    (source, expected) in [
+      ("打开node.js文档", "打开 node.js 文档"),
+      ("调用github_api接口", "调用 github_api 接口"),
+      ("详见docs/中文说明", "详见 docs/中文说明"),
+      ("使用a/b示例", "使用 a/b 示例"),
+      ("请升级到v2.0.1", "请升级到 v2.0.1"),
+      ("2.0版本", "2.0 版本"),
+      ("使用github-cli发布", "使用 github-cli 发布"),
+      (
+        "打开node.js文档并用github发布3份。", "打开 node.js 文档并用 GitHub 发布 3 份。",
+      ),
+      (
+        "用github发布3份再打开node.js文档", "用 GitHub 发布 3 份再打开 node.js 文档",
+      ),
+      (
+        "查看版本2.0更新并用github发布。", "查看版本 2.0 更新并用 GitHub 发布。",
+      ),
+      (
+        "使用node.js调用github_api接口", "使用 node.js 调用 github_api 接口",
+      ),
+      ("𠮷github.com𠮷moonbit", "𠮷 github.com 𠮷 MoonBit"),
+    ] {
+    let (result, report) = @moonprose.fix_prose_with_coverage(source)
+    assert_eq(result, expected)
+    assert_eq(report.prose_blocks, 1)
+    assert_eq(@moonprose.fix_prose(result), result)
+    assert_true(@moonprose.check_prose(result).is_empty())
+  }
+}
+
+///|
+test "compound boundaries stay stable across adjacent terms and repeated fixes" {
+  for name in ["a/b", "github_api", "github-cli", "github.com", "v1.0.2"] {
+    for han in ["用", "𠮷", "〇"] {
+      let source = "📝\{han}\{name}与github发布3份。"
+      let expected = "📝\{han} \{name} 与 GitHub 发布 3 份。"
+      assert_eq(@moonprose.fix_prose(source), expected)
+      assert_eq(@moonprose.fix_prose(expected), expected)
+      assert_eq(@moonprose.check_terminology(source).length(), 1)
+      assert_eq(@moonprose.check_spacing(source).length(), 6)
+    }
+  }
+}
+
+///|
+test "names and punctuation alone cannot satisfy strict coverage" {
+  for
+    source in [
+      "。", "！？……", "中文github_id。", "docs/第2章/说明.md。",
+    ] {
+    let report = @moonprose.check_prose_with_coverage(source)
+    assert_eq(report.prose_blocks, 0)
+    assert_true(report.diagnostics.is_empty())
+    assert_true(report.skipped_reason is Some(_))
+  }
+  let source = "正常。\r\n\r\ndocs/第2章/示例github文件.md。\r\n\r\n调用github_api接口"
+  let excluded = @moonprose.check_prose_with_coverage(source, allowed_lines=[3])
+  assert_eq(
+    excluded.skipped_reason,
+    Some("no supported letters or digits outside protected names"),
+  )
+  let (fixed, report) = @moonprose.fix_prose_with_coverage(source, allowed_lines=[
+    3, 5,
+  ])
+  assert_eq(report.prose_blocks, 1)
+  assert_eq(report.diagnostics.map(d => (d.line, d.column)), [(5, 3), (5, 13)])
+  assert_eq(
+    fixed, "正常。\r\n\r\ndocs/第2章/示例github文件.md。\r\n\r\n调用 github_api 接口",
+  )
+}
+
+///|
 test "plain mixed-script paths and identifiers stay intact beside editable prose" {
   for
     name in [
       "docs/第2章/说明.md", "docs/第2章/示例github文件.md", "./第2章/𠮷github.md",
-      "第2章.md", "github中文.example.org", "字段github_id", "user2编号",
-      "目录/第3版/说明", "docs/第2章/示例github文件.md:23", "用户github-api",
+      "第2章.md", "github中文.example.org", "字段github_id", "目录/第3版/说明",
+      "docs/第2章/示例github文件.md:23", "用户github-api", "详见docs/第2章/示例github文件.md",
+      "src/𠮷github/说明2.md", "user2编号",
     ] {
     let source = "📝 \{name}，用github发布3份。"
     let expected = "📝 \{name}，用 GitHub 发布 3 份。"

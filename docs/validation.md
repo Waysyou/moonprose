@@ -1,19 +1,19 @@
 # 中文 Markdown 文档验证
 
-2026 年 12 月 12 日，分别用 [f7581ef](https://github.com/Waysyou/moonprose/commit/f7581efe2bf213988ae6aafb58650f300db72707) 的原生构建和 [Mooncakes 0.1.1](https://mooncakes.io/docs/Waysyou/moonprose@0.1.1) 检查同一批文档。两个版本在下列样本上的结果一致。所有修改都只发生在临时副本中。
+2026 年 12 月 13 日，用 0.2.1 的原生构建和 [Mooncakes 0.2.0](https://mooncakes.io/docs/Waysyou/moonprose@0.2.0) 对照同一批文档。两个版本给出的 8 条建议及位置一致。0.2.0 计入 1,703 个片段。0.2.1 排除仅有标点等没有可检查字符的片段，净减少 121 个。所有修改都只发生在临时副本中。[旧版清单](https://github.com/Waysyou/moonprose/blob/v0.2.0/scripts/samples.json) 保留了原先的计数。
 
 ## 原文里改了什么
 
-在 6 个仓库的 16 份文档中，moonprose 检查了 1,703 个非空白正文片段。只有 2 份文档产生修改，共插入 8 个空格。其余 14 份的导出文件与输入逐字节相同。
+在 6 个仓库的 16 份文档中，moonprose 检查了 1,582 个含可检查字符的正文片段。只有 2 份文档产生修改，共插入 8 个空格。其余 14 份的导出文件与输入逐字节相同。
 
 | 来源 | 文档数 | 检查片段 | 间距建议 |
 | --- | ---: | ---: | ---: |
-| [Vue 中文文档](https://github.com/vuejs-translations/docs-zh-cn) | 3 | 230 | 0 |
-| [React 中文文档](https://github.com/reactjs/zh-hans.react.dev) | 3 | 206 | 0 |
-| [Rust 中文书](https://github.com/rust-lang-cn/book-cn) | 3 | 491 | 0 |
-| [MoonBit 文档](https://github.com/moonbitlang/moonbit-docs) | 3 | 22 | 0 |
-| [vue-element-admin 中文 README](https://github.com/PanJiaChen/vue-element-admin) | 1 | 26 | 0 |
-| [《ECMAScript 6 入门》](https://github.com/ruanyf/es6tutorial) | 3 | 728 | 8 |
+| [Vue 中文文档](https://github.com/vuejs-translations/docs-zh-cn) | 3 | 221 | 0 |
+| [React 中文文档](https://github.com/reactjs/zh-hans.react.dev) | 3 | 187 | 0 |
+| [Rust 中文书](https://github.com/rust-lang-cn/book-cn) | 3 | 456 | 0 |
+| [MoonBit 文档](https://github.com/moonbitlang/moonbit-docs) | 3 | 19 | 0 |
+| [vue-element-admin 中文 README](https://github.com/PanJiaChen/vue-element-admin) | 1 | 20 | 0 |
+| [《ECMAScript 6 入门》](https://github.com/ruanyf/es6tutorial) | 3 | 679 | 8 |
 
 逐条核对后，8 个插入位置都符合本工具的间距规则。[intro.md 第 230 行](https://github.com/ruanyf/es6tutorial/blob/d27a751258f25cb4d27de70161d3bcd7fe19251e/docs/intro.md#L230) 的两处在 `generator` 两侧。[array.md 第 670、684 行](https://github.com/ruanyf/es6tutorial/blob/d27a751258f25cb4d27de70161d3bcd7fe19251e/docs/array.md#L670-L684) 的四处在数字两侧，[第 823、833 行](https://github.com/ruanyf/es6tutorial/blob/d27a751258f25cb4d27de70161d3bcd7fe19251e/docs/array.md#L823-L833) 的两处在数字前。是否采纳由各项目的排版约定决定。
 
@@ -48,7 +48,7 @@ python scripts/validate.py
 ```text
 sample lines blocks suggestions simulated_PR
 ...
-total 6664 1703 8 80
+total 6664 1582 8 80
 ```
 
 最后两列分别统计原文建议和模拟变更诊断。性能数据与测量方法见[命令行性能基准](benchmarks.md)。

@@ -51,11 +51,11 @@ fn markdown_start(source : String) -> Int32? {
 /// Returns conservative top-level prose ranges. Uncertain syntax stays read-only.
 pub fn prose_ranges(source : String) -> Array[ProseRange] {
   guard markdown_start(source) is Some(start) else { return [] }
-  prose_ranges_for_check(source, false, start~)
+  editable_ranges(source, markdown_text_ranges(source, false, start~))
 }
 
 ///|
-fn prose_ranges_for_check(
+fn markdown_text_ranges(
   source : String,
   headings : Bool,
   start~ : Int32,
@@ -126,12 +126,7 @@ fn prose_ranges_for_check(
             !content.contains("]") &&
             !content.contains("`") {
             let base = start + block_span.from + content_start
-            append_editable_text(
-              source,
-              base + span.from,
-              base + span.to,
-              ranges,
-            )
+            ranges.push({ start: base + span.from, end: base + span.to, })
           }
         _ => ()
       }
@@ -141,8 +136,19 @@ fn prose_ranges_for_check(
 }
 
 ///|
-/// Keep both rules off path components, dotted names and compound identifiers.
-/// Work in original UTF-16 offsets so diagnostics after a name stay aligned.
+/// Keep offsets in the original UTF-16 source even after excluding a name.
+fn editable_ranges(
+  source : String,
+  text : Array[ProseRange],
+) -> Array[ProseRange] {
+  let ranges = []
+  for range in text {
+    append_editable_text(source, range.start, range.end, ranges)
+  }
+  ranges
+}
+
+///|
 fn append_editable_text(
   source : String,
   start : Int32,
@@ -199,42 +205,92 @@ fn append_editable_text(
 }
 
 ///|
-/// ASCII-only names already stay intact under the term boundary rules.
+/// ASCII compounds stay whole under the term rules. Keep them in the spacing
+/// scan when surrounded by Han, so both external edges remain visible.
+/// Treat mixed identifiers and paths whose boundaries are ambiguous as opaque.
 fn mixed_name(word : StringView) -> Bool {
   let mut has_han = false
   let mut has_ascii = false
-  let mut compound = false
-  let mut alnum_prefix = true
-  let mut i = 0
   for ch in word {
     if han(ch.to_int()) {
-      // Protect an ASCII name with a numbered suffix before Han (user2编号).
-      if !has_han &&
-        alnum_prefix &&
-        i > 1 &&
-        word[0] >= 'A' &&
-        word[i - 1] >= '0' &&
-        word[i - 1] <= '9' {
-        return true
-      }
       has_han = true
     } else if latin_or_digit(ch.to_int()) {
       has_ascii = true
-    } else {
-      alnum_prefix = false
-      if ch == '/' ||
-        ch == '_' ||
-        ch == '-' ||
-        (
-          ch == '.' &&
-          i > 0 &&
-          i + 1 < word.length() &&
-          latin_or_digit(word[i + 1].to_int())
-        ) {
-        compound = true
-      }
     }
-    i = i + ch.utf16_len()
   }
-  has_han && has_ascii && compound
+  guard has_han && has_ascii else { return false }
+  let mut run = 0
+  let mut i = 0
+  let mut left_han = false
+  for ch in word {
+    let right_han = han(ch.to_int())
+    if !latin_or_digit(ch.to_int()) &&
+      ch != '.' &&
+      ch != '_' &&
+      ch != '-' &&
+      ch != '/' {
+      if run < i && ambiguous_run(word[run:i], left_han, right_han, word[i:]) {
+        return true
+      }
+      run = i + ch.utf16_len()
+      left_han = right_han
+    }
+    i += ch.utf16_len()
+  }
+  run < i && ambiguous_run(word[run:i], left_han, false, word[i:])
+}
+
+///|
+/// A separator inside an ASCII name does not by itself protect a full clause.
+/// Preserve e.g. 字段github_id, github中文.example.org and user2编号.
+fn ambiguous_run(
+  part : StringView,
+  left_han : Bool,
+  right_han : Bool,
+  tail : StringView,
+) -> Bool {
+  let name = part.strip_suffix(".").unwrap_or(part)
+  if name.is_empty() {
+    return false
+  }
+  let mut compound = false
+  let mut version = true
+  for i in 0..<name.length() {
+    let ch = name[i]
+    if ch >= '0' && ch <= '9' {
+      continue
+    }
+    if ch != '.' && !(i == 0 && (ch == 'v' || ch == 'V')) {
+      version = false
+    }
+    if latin_or_digit(ch.to_int()) {
+      continue
+    }
+    if i == 0 || !latin_or_digit(name[i - 1].to_int()) {
+      return true
+    }
+    if i + 1 == name.length() {
+      // In 详见docs/中文说明 the only possible insertion is before docs.
+      // Keep paths with mixed components or further slashes unchanged.
+      if ch == '/' && left_han && !compound && right_han {
+        for rest in tail {
+          if !han(rest.to_int()) {
+            return true
+          }
+        }
+        return false
+      }
+      return true
+    }
+    compound = true
+  }
+  if compound {
+    return !version && !(left_han && right_han)
+  }
+  !left_han &&
+  right_han &&
+  name.length() > 1 &&
+  name[0] >= 'A' &&
+  name[name.length() - 1] >= '0' &&
+  name[name.length() - 1] <= '9'
 }
