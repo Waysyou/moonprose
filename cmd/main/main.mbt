@@ -182,17 +182,18 @@ fn patch_path(path : String) -> String? {
 /// The diff parser returns sorted unique 1-based new-side line numbers.
 fn logical_diff_lines(
   source : String,
-  added : Array[Int32],
+  added : Array[(Int32, StringView)],
 ) -> Result[Array[Int32], String] {
   if added.is_empty() {
     return Ok([])
   }
   let selected = []
+  let mut start = 0
   let mut git_line = 1
   let mut logical = 1
   for i in 0..<source.length() {
     // Empty selections return above. The final push below returns immediately.
-    let wanted = added[selected.length()] == git_line
+    let wanted = added[selected.length()].0 == git_line
     let ch = source.code_unit_at(i)
     if ch == '\r' &&
       i + 1 < source.length() &&
@@ -206,16 +207,26 @@ fn logical_diff_lines(
     }
     if ch == '\n' || i + 1 == source.length() {
       if wanted {
+        // Git may normalize CRLF to LF. Preserve all other whitespace and BOM.
+        let end = if ch == '\n' { i } else { i + 1 }
+        let actual = source[start:end]
+        if actual.strip_suffix("\r").unwrap_or(actual) !=
+          added[selected.length()].1 {
+          return Err(
+            "Added text at Git line \{git_line} differs from the input. Regenerate the diff for the current file.",
+          )
+        }
         selected.push(logical)
         if selected.length() == added.length() {
           return Ok(selected)
         }
       }
+      start = i + 1
       git_line += 1
       logical += 1
     }
   }
-  Err("Git line \{added[selected.length()]} is outside the input file")
+  Err("Git line \{added[selected.length()].0} is outside the input file")
 }
 
 ///|
@@ -252,11 +263,13 @@ async fn main {
         }
       }
       let target = diff_target(path)
-      let parsed = if require_target {
-        @moonprose.parse_unified_diff_added_lines_for_target(diff, target)
-      } else {
-        @moonprose.parse_unified_diff_added_lines_strict(diff, target)
-      }
+      let parsed = @diff.additions(
+        diff,
+        target,
+        strict=true,
+        require_target~,
+        check_conflicts=true,
+      )
       let lines = match parsed {
         Ok(lines) => lines
         Err(message) => {

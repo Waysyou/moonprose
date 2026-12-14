@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Waysyou/moonprose/internal/diff"
+
+// Values
+pub fn additions(String, String, strict~ : Bool, require_target? : Bool, check_conflicts? : Bool) -> Result[Array[(Int32, StringView)], String]
+
+pub fn decimal_line_number(StringView) -> Int32?
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

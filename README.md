@@ -1,7 +1,7 @@
 # moonprose
 
 [![MoonBit CI](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml)
-[![Mooncakes 0.2.4](https://img.shields.io/badge/Mooncakes-0.2.4-6750A4)](https://mooncakes.io/docs/Waysyou/moonprose@0.2.4)
+[![Mooncakes 0.2.5](https://img.shields.io/badge/Mooncakes-0.2.5-6750A4)](https://mooncakes.io/docs/Waysyou/moonprose@0.2.5)
 [![MIT License](https://img.shields.io/badge/license-MIT-287D60)](LICENSE)
 
 **检查中文 Markdown 的间距和术语大小写，按需只处理 PR 改动的行。** moonprose 用 MoonBit 解析 Markdown，定位正文后直接修改原文片段。可以先看补丁，再导出新文件，原稿保留。
@@ -22,7 +22,7 @@
 安装 [MoonBit 工具链](https://docs.moonbitlang.com/zh-cn/latest/tutorial/tour.html) 后，在一个空目录中运行。下面的命令将程序装到当前目录的 `bin/` 下。
 
 ```sh
-moon install Waysyou/moonprose/cmd/main@0.2.4 --bin ./bin
+moon install Waysyou/moonprose/cmd/main@0.2.5 --bin ./bin
 ```
 
 用 Bash 或 Git Bash 创建示例文件。也可以直接将这句话保存为 UTF-8 的 `demo.md`。
@@ -44,7 +44,7 @@ printf '%s\n' '用github发布3份文档。命令是 `git status`。' > demo.md
 
 ### 从源码运行
 
-在仓库根目录直接运行自带示例。下文的 CLI 参考以 0.2.4 为准。
+在仓库根目录直接运行自带示例。下文的 CLI 参考以 0.2.5 为准。
 
 ```sh
 moon update
@@ -52,7 +52,7 @@ moon run cmd/main -- check examples/terminology.md
 moon run cmd/main -- diff examples/terminology.md
 ```
 
-| 没有可检查正文时 | 0.1.1 | 0.2.4 |
+| 没有可检查正文时 | 0.1.1 | 0.2.5 |
 | --- | --- | --- |
 | `check` 默认文本输出 | 无提示，退出 `0` | 向标准错误流写入警告，退出 `0` |
 | `check --json` | 返回 `prose_blocks: 0` 和跳过原因 | 同左 |
@@ -77,7 +77,7 @@ moon run cmd/main -- diff examples/pr_demo.md --changed-from examples/pr_demo.di
 
 ## GitHub Actions
 
-把下面的工作流保存到使用方仓库的 `.github/workflows/prose.yml`。当 PR 涉及根目录的 `README.md` 时，它只检查该文件新增或修改的正文。示例使用 Mooncakes 0.2.4，检查结果以 JSON 写入任务日志，不改动仓库。
+把下面的工作流保存到使用方仓库的 `.github/workflows/prose.yml`。当 PR 涉及根目录的 `README.md` 时，它只检查该文件新增或修改的正文。示例使用 Mooncakes 0.2.5，检查结果以 JSON 写入任务日志，不改动仓库。
 
 ```yaml
 name: Check README prose
@@ -99,7 +99,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          moon install Waysyou/moonprose/cmd/main@0.2.4 --bin "$RUNNER_TEMP/moonprose"
+          moon install Waysyou/moonprose/cmd/main@0.2.5 --bin "$RUNNER_TEMP/moonprose"
           git diff --no-color --no-renames -U0 "$BASE_SHA" HEAD -- README.md > "$RUNNER_TEMP/readme.diff"
           cli="$RUNNER_TEMP/moonprose/main"
           if [ -f "$cli.exe" ]; then cli="$cli.exe"; fi
@@ -170,7 +170,9 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 
 如果 CI 明确要求检查某个改动过的文件，可添加 `--require-target`。匹配到目标文件但只删除其中的行时，仍按零条变更行处理。
 
-两个严格选项不核对补丁新增行与当前文件的文本是否相同。文件有改动时，请重新生成补丁，避免选到旧行。
+使用 `--changed-from` 时，`check`、`diff` 和 `fix` 会逐行比对补丁中的新增文字与当前文件相同行号的内容。LF 和 CRLF 视为相同，空格、制表符、大小写和 BOM 都参与比较。发现不一致时，命令会指出 Git 行号，退出 `2`，不输出报告或补丁，也不创建导出文件。请根据当前文件重新生成差异后再试。
+
+这项校验仅核对新增行。若同一行号恰好仍是相同文字，或仅上下文发生变化，就无法判断补丁是否过期。只接收补丁和路径的库函数仍只解析行号。
 
 程序按 Git 的 LF 行号定位补丁，再换算成正文行号。若选中的 Git 行内有独立 CR，跨越多个正文行，或新增行超出文件范围，三个命令均退出 `2`，`fix` 不导出文件。此时可核对原文后用 `--lines` 指定正文行号。正文行号将 CRLF、LF 和独立 CR 各算作一次换行。
 
@@ -249,11 +251,12 @@ expect_status 1 "$cli" check examples/pr_demo.md --changed-from "$patch_file" --
 
 mkdir -p "$tmp/examples"
 "$cli" fix examples/pr_demo.md "$tmp/examples/pr_demo.md" --changed-from "$patch_file"
-(cd "$tmp" && "$cli" check examples/pr_demo.md --changed-from "$patch_file" --json)
+(cd "$tmp" && expect_status 2 "$cli" check examples/pr_demo.md --changed-from "$patch_file" --json)
+"$cli" check "$tmp/examples/pr_demo.md" --lines 14,16 --require-prose --json
 expect_status 2 "$cli" fix examples/pr_demo.md "$tmp/examples/pr_demo.md" --changed-from "$patch_file"
 ```
 
-PR 示例在第 14、16 行报告 10 个问题。导出后在临时目录中用相同的相对路径 `examples/pr_demo.md` 复查，补丁仍能匹配文件，报告变为 `clean`。
+PR 示例在第 14、16 行报告 10 个问题。导出后，原补丁中的新增文字与新文件不再一致，继续使用它会退出 `2`。这个示例只调整间距和大小写，行号保持不变，使用 `--lines 14,16` 复查导出文件时应得到 `clean`。
 
 </details>
 
