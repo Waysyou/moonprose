@@ -264,11 +264,14 @@ jobs:
               pr_fixed = tmp / pr
               pr_fixed.write_bytes(originals[pr])
               assert json.loads(cli(1, "check", pr, *options, "--json", cwd=tmp)) == report
+              subprocess.run([*git, "add", pr], cwd=tmp, check=True)
               pr_fixed.unlink()
               cli(0, "fix", pr, pr_fixed, *options)
               fixed_bytes = "".join(source_lines).encode("utf-8")
               assert pr_fixed.read_bytes() == fixed_bytes
-              assert json.loads(cli(0, "check", pr, *options, "--format", "json", cwd=tmp)) == {
+              assert "Regenerate" in cli(2, "check", pr, *options, "--json", cwd=tmp)
+              changes.write_bytes(subprocess.check_output([*git, "diff", "-U0", "--", pr], cwd=tmp))
+              assert json.loads(cli(0, "check", pr, *selected, "--format", "json", cwd=tmp)) == {
                   "file": pr, "status": "clean", "issue_count": 0, "issues": [], "prose_blocks": 2
               }
               assert "examples/pr_demo.md:10:" in cli(1, "check", pr, cwd=tmp)

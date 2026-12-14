@@ -170,8 +170,6 @@ moon run cmd/main -- fix FILE.md NEW_FILE.md [--lines SPEC | --changed-from DIFF
 
 如果 CI 明确要求检查某个改动过的文件，可添加 `--require-target`。匹配到目标文件但只删除其中的行时，仍按零条变更行处理。
 
-两个严格选项不核对补丁新增行与当前文件的文本是否相同。文件有改动时，请重新生成补丁，避免选到旧行。
-
 使用 `--changed-from` 时，`check`、`diff` 和 `fix` 会逐行比对补丁中的新增文字与当前文件相同行号的内容。LF 和 CRLF 视为相同，空格、制表符、大小写和 BOM 都参与比较。发现不一致时，命令会指出 Git 行号，退出 `2`，不输出报告或补丁，也不创建导出文件。请根据当前文件重新生成差异后再试。
 
 这项校验仅核对新增行。若同一行号恰好仍是相同文字，或仅上下文发生变化，就无法判断补丁是否过期。只接收补丁和路径的库函数仍只解析行号。
@@ -253,11 +251,12 @@ expect_status 1 "$cli" check examples/pr_demo.md --changed-from "$patch_file" --
 
 mkdir -p "$tmp/examples"
 "$cli" fix examples/pr_demo.md "$tmp/examples/pr_demo.md" --changed-from "$patch_file"
-(cd "$tmp" && "$cli" check examples/pr_demo.md --changed-from "$patch_file" --json)
+(cd "$tmp" && expect_status 2 "$cli" check examples/pr_demo.md --changed-from "$patch_file" --json)
+"$cli" check "$tmp/examples/pr_demo.md" --lines 14,16 --require-prose --json
 expect_status 2 "$cli" fix examples/pr_demo.md "$tmp/examples/pr_demo.md" --changed-from "$patch_file"
 ```
 
-PR 示例在第 14、16 行报告 10 个问题。导出后在临时目录中用相同的相对路径 `examples/pr_demo.md` 复查，补丁仍能匹配文件，报告变为 `clean`。
+PR 示例在第 14、16 行报告 10 个问题。导出后，原补丁中的新增文字与新文件不再一致，继续使用它会退出 `2`。这个示例只调整间距和大小写，行号保持不变，使用 `--lines 14,16` 复查导出文件时应得到 `clean`。
 
 </details>
 
