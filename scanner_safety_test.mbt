@@ -359,3 +359,68 @@ test "TOML multiline strings can contain a delimiter on its own line" {
     )
   }
 }
+
+///|
+test "each path in a list remains literal and the following prose is checked" {
+  let paths = [
+    "docs/资料【第2版】.md", "docs/示例(第3版).md", "src/更新（github）.txt",
+    "docs/中文（第3版）", "docs/README.md", "docs/中文(第2版)/说明.md",
+    "docs/更新（第3版，github）.md", "docs/第2章/说明.md",
+  ]
+  for x in paths {
+    for y in paths {
+      for separator in [",", "，", "、", ";", "；", " 和 ", " / "] {
+        let prefix = "参阅 " + x + separator + y + "，"
+        assert_eq(
+          @moonprose.fix_prose(prefix + "用github发3份。"),
+          prefix + "用 GitHub 发 3 份。",
+        )
+      }
+    }
+  }
+}
+
+///|
+test "path lists keep internal separators and do not hide ordinary explanations" {
+  let prefix = "docs/a,github,doc.md;src/(github)/b.md,docs/更新（第3版，github）.md"
+  let s = prefix + "（用github发3份）"
+  let expected = prefix + "（用 GitHub 发 3 份）"
+  assert_eq(@moonprose.fix_prose(s), expected)
+  assert_eq(@moonprose.fix_prose(expected), expected)
+}
+
+///|
+test "nested code and spaced closing tags resume checking after the block" {
+  for tag in ["pre", "code", "textarea", "style", "script"] {
+    for space in ["", " ", "\t", "  \t"] {
+      let block = "<section>\n<" +
+        tag +
+        ">\n\n内部github写2篇\n\n</" +
+        tag +
+        space +
+        ">\n</section>\n\n"
+      let source = block + "用github发3份。"
+      assert_eq(@moonprose.fix_prose(source), block + "用 GitHub 发 3 份。")
+      assert_true(
+        @moonprose.check_prose_with(source, allowed_lines=[4]).is_empty(),
+      )
+      assert_eq(
+        @moonprose.check_prose_with(source, allowed_lines=[9]).length(),
+        5,
+      )
+    }
+  }
+}
+
+///|
+test "quoted tag-like attributes do not hide prose or close literal HTML" {
+  for
+    attr in [
+      "title=\"<pre>\"", "title='<script>'", "data-example=\"<!--\"", "title='a > <code>'",
+    ] {
+    let block = "<div " + attr + ">\n</div>\n\n"
+    assert_eq(@moonprose.fix_prose(block + "用github"), block + "用 GitHub")
+  }
+  let block = "<section>\n<pre><span title='</pre>'>\n\n内部github\n\n</span></pre>\n</section>\n\n"
+  assert_eq(@moonprose.fix_prose(block + "用github"), block + "用 GitHub")
+}
