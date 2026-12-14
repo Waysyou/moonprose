@@ -207,3 +207,77 @@ test "a first-line thematic break does not disable the document" {
     "---\ntitle: x\n---\n\n正文 GitHub\n",
   )
 }
+
+///|
+test "punctuation inside paths is not editable prose" {
+  for
+    name in [
+      "src/readme(第3版).md", "docs/(github)/readme.md", "docs/中文（github）.md",
+      "docs/a,github,doc.md", "src/(第2版)/github.md", "readme(第3版).md", "docs/示例(github).md",
+      "github(第3版).md", "docs/(github)", "src/readme(第3版)", "docs/a,github,doc",
+      "docs/𠮷(第2版).md", "docs/a(第2版)/b(第3版).md",
+    ] {
+    let source = "用github读 " + name + "，再用moonbit发3份。"
+    let expected = "用 GitHub 读 " + name + "，再用 MoonBit 发 3 份。"
+    assert_eq(@moonprose.fix_prose(source), expected)
+    assert_eq(@moonprose.fix_prose(expected), expected)
+    assert_true(@moonprose.check_prose(name).is_empty())
+    assert_eq(@moonprose.prose_diff(name), "")
+    assert_eq(@moonprose.fix_spacing(name), name)
+  }
+}
+
+///|
+test "line filtering keeps the exact spelling of a new path" {
+  let text = "历史github文\r\n\r\n路径参考 src/readme(第3版).md 。\r\n"
+  let (fixed, report) = @moonprose.fix_prose_with_coverage(text, allowed_lines=[
+    3,
+  ])
+  assert_eq(fixed, text)
+  assert_true(report.prose_blocks > 0)
+  assert_true(report.diagnostics.is_empty())
+}
+
+///|
+test "non-ASCII domain labels and scope operators stay intact" {
+  for
+    name in [
+      "github.中国", "github.рф", "github.テスト", "github.한국", "github.中文.中国",
+      "github.测试2", "github::actions", "github::moonbit", "foo::github::javascript",
+    ] {
+    let source = "请查看 " + name + "，再用github发布。"
+    assert_eq(
+      @moonprose.fix_prose(source),
+      "请查看 " + name + "，再用 GitHub 发布。",
+    )
+    assert_true(@moonprose.check_prose(name).is_empty())
+  }
+}
+
+///|
+test "nearby punctuation and plain compounds do not silence other checks" {
+  for
+    (input, expected) in [
+      ("使用a/b示例（第2版）", "使用 a/b 示例（第 2 版）"),
+      (
+        "用github发布（使用a/b示例）", "用 GitHub 发布（使用 a/b 示例）",
+      ),
+      ("说明（第3版）请用github", "说明（第 3 版）请用 GitHub"),
+      ("3.用github发布", "3.用 GitHub 发布"),
+      ("用github,再用moonbit", "用 GitHub,再用 MoonBit"),
+      ("用github::actions发布3份", "用 github::actions 发布 3 份"),
+      (
+        "打开node.js文档（第2版）", "打开 node.js 文档（第 2 版）",
+      ),
+      (
+        "查看 src/readme(第3版).md,用github发布", "查看 src/readme(第3版).md,用 GitHub 发布",
+      ),
+      (
+        "用github发布（见docs/(github)/readme.md）", "用 GitHub 发布（见docs/(github)/readme.md）",
+      ),
+    ] {
+    let fixed = @moonprose.fix_prose(input)
+    assert_eq(fixed, expected)
+    assert_eq(@moonprose.fix_prose(fixed), fixed)
+  }
+}

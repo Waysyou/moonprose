@@ -48,6 +48,15 @@ fn term_separator(
   if term_boundary(c) {
     return true
   }
+  // Both colons belong to a namespace operator, including the last one
+  // before another term. A single sentence colon still ends a word.
+  if ch == ':' &&
+    (
+      (at > 0 && source.code_unit_at(at - 1) == ':') ||
+      (at + 1 < limit && source.code_unit_at(at + 1) == ':')
+    ) {
+    return false
+  }
   if c == 46 || c == 58 {
     if at + 1 >= limit {
       return true
