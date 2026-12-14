@@ -200,6 +200,25 @@ jobs:
                   apply_patch(patch_bytes)
                   assert doc.read_bytes() == out.read_bytes() == (prefix + "新增 MoonBit。\n").encode()
 
+              # Reusing a patch after another edit must not select old prose.
+              stale = tmp / "过期 补丁.md"
+              stale.write_bytes("只读段落。\n\n旧github例子。\n".encode())
+              subprocess.run([*git, "add", stale.name], cwd=tmp, check=True)
+              stale.write_bytes("只读段落。\n\n在moonbit试4次。\n".encode())
+              changes.write_bytes(subprocess.check_output([*git, "diff", "-U0", "--", stale.name], cwd=tmp))
+              latest = "新增段落。\n\n旧github例子。\n\n在moonbit试4次。\n".encode()
+              stale.write_bytes(latest)
+              dest = tmp / "stale-out.md"
+              for flags in (selected, selected[:-1]):
+                  for args in (("check", stale.name, "--json"), ("diff", stale.name), ("fix", stale.name, dest)):
+                      error = cli(2, *args, *flags, cwd=tmp)
+                      assert "Git line 3" in error and "Regenerate" in error
+                      assert not dest.exists() and stale.read_bytes() == latest
+              changes.write_bytes(subprocess.check_output([*git, "diff", "-U0", "--", stale.name], cwd=tmp))
+              cli(0, "fix", stale.name, dest, *selected, cwd=tmp)
+              assert dest.read_bytes() == latest.replace("在moonbit试4次".encode(), "在 MoonBit 试 4 次".encode())
+              assert stale.read_bytes() == latest
+
               spacing_fixed = tmp / "spacing.md"
               spacing_patch = cli(0, "diff", spacing, raw=True)
               cli(0, "fix", spacing, spacing_fixed)

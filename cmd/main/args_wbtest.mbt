@@ -1,13 +1,48 @@
 ///|
 test "Git additions use LF coordinates even after standalone CR" {
   let source = "前言。\r\r历史github。\n\n新增moonbit。\r\n\n末尾"
-  assert_eq(logical_diff_lines(source, [2, 3, 5]), Ok([4, 5, 7]))
+  assert_eq(
+    logical_diff_lines(source, [(2, ""), (3, "新增moonbit。"), (5, "末尾")]),
+    Ok([4, 5, 7]),
+  )
   assert_eq(logical_diff_lines(source, []), Ok([]))
-  assert_true(logical_diff_lines(source, [1]) is Err(_))
-  assert_true(logical_diff_lines(source, [3, 6]) is Err(_))
-  assert_true(logical_diff_lines("", [1]) is Err(_))
-  assert_true(logical_diff_lines("a\n", [2]) is Err(_))
-  assert_eq(logical_diff_lines("a\r\nb\nc\r", [1, 2, 3]), Ok([1, 2, 3]))
+  assert_true(logical_diff_lines(source, [(1, "")]) is Err(_))
+  assert_true(
+    logical_diff_lines(source, [(3, "新增moonbit。"), (6, "")]) is Err(_),
+  )
+  assert_true(logical_diff_lines("", [(1, "")]) is Err(_))
+  assert_true(logical_diff_lines("a\n", [(2, "")]) is Err(_))
+  assert_eq(
+    logical_diff_lines("a\r\nb\nc\r", [(1, "a"), (2, "b"), (3, "c")]),
+    Ok([1, 2, 3]),
+  )
+}
+
+///|
+test "diff additions match current lines exactly before selection" {
+  let patch = "--- a/x.md\n+++ b/x.md\n@@ -1 +1,3 @@\n-old\n+\u{FEFF}𠮷github  \n+\n+++ body\n\\ No newline at end of file\n"
+  guard @diff.additions(patch, "x.md", strict=true) is Ok(added) else {
+    fail("valid patch")
+  }
+  assert_eq(
+    logical_diff_lines("\u{FEFF}𠮷github  \r\n\n++ body", added),
+    Ok([1, 2, 3]),
+  )
+  for
+    source in [
+      "\u{FEFF}𠮷github  \n \n++ body", "\u{FEFF}𠮷github\n\n++ body", "𠮷github  \n\n++ body",
+      "\u{FEFF}𠮷github  \n\n++ changed",
+    ] {
+    assert_true(logical_diff_lines(source, added) is Err(_))
+  }
+}
+
+///|
+test "conflicting additions cannot hide a stale line" {
+  let patch = "+++ b/x.md\n@@ -0,0 +1 @@\n+old\n@@ -0,0 +1 @@\n+new\n"
+  assert_true(
+    @diff.additions(patch, "x.md", strict=true, check_conflicts=true) is Err(_),
+  )
 }
 
 ///|
