@@ -281,3 +281,81 @@ test "nearby punctuation and plain compounds do not silence other checks" {
     assert_eq(@moonprose.fix_prose(fixed), fixed)
   }
 }
+
+///|
+test "Chinese punctuation inside a pathname is literal" {
+  for
+    path in [
+      "docs/资料【第2版】.md", "docs/中文（第3版）", "docs/中文（github）",
+      "docs/更新（第3版，github）.md", "./docs/第1章;github;版本.md",
+    ] {
+    let s = "用github读 " + path + "，另用moonbit写3篇。"
+    assert_eq(
+      @moonprose.fix_prose(s),
+      "用 GitHub 读 " + path + "，另用 MoonBit 写 3 篇。",
+    )
+    assert_eq(@moonprose.prose_diff(path), "")
+  }
+}
+
+///|
+test "an explanation after a complete filename remains editable" {
+  assert_eq(
+    @moonprose.fix_prose("打开node.js文档，github(第2版).md"),
+    "打开 node.js 文档，github(第2版).md",
+  )
+  for
+    name in ["docs/README.md", "docs/说明(第2版).md", "docs/a(第3版).md"] {
+    let source = "请参阅 " + name + "（用github发3份）。"
+    let expected = "请参阅 " + name + "（用 GitHub 发 3 份）。"
+    assert_eq(@moonprose.fix_prose(source), expected)
+    assert_eq(@moonprose.fix_prose(expected), expected)
+    assert_eq(
+      @moonprose.fix_prose(name + ",用github发3份,打开node.js文档"),
+      name + ",用 GitHub 发 3 份,打开 node.js 文档",
+    )
+  }
+}
+
+///|
+test "HTML literal regions persist across Markdown paragraph boundaries" {
+  for
+    (open, close) in [
+      ("<pre><code>", "</code></pre>"),
+      ("<PRE class='a'>", "</PRE>"),
+      ("<script>", "</script>"),
+      ("<style>", "</style>"),
+      ("<textarea>", "</textarea>"),
+      ("<!--", "-->"),
+    ] {
+    let block = "<details>\n" +
+      open +
+      "\n\n用github写3篇\n\n" +
+      close +
+      "\n</details>"
+    let s = block + "\n\n用github发布"
+    assert_eq(@moonprose.fix_prose(s), block + "\n\n用 GitHub 发布")
+    assert_true(@moonprose.check_prose_with(s, allowed_lines=[4]).is_empty())
+  }
+  assert_eq(
+    @moonprose.fix_prose("```html\n<pre>\n```\n\n用github"),
+    "```html\n<pre>\n```\n\n用 GitHub",
+  )
+}
+
+///|
+test "TOML multiline strings can contain a delimiter on its own line" {
+  for quote in ["\"\"\"", "'''"] {
+    let header = "+++\r\n# comment " +
+      quote +
+      "\r\nkey = " +
+      quote +
+      "\r\n+++\r\n\r\n用github写3篇\r\n\r\n" +
+      quote +
+      "\r\n+++\r\n"
+    assert_eq(
+      @moonprose.fix_prose(header + "正文github"),
+      header + "正文 GitHub",
+    )
+  }
+}

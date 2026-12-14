@@ -36,11 +36,16 @@ fn markdown_start(source : String) -> Int32? {
   if first != "---" && first != "+++" {
     return Some(start)
   }
+  let mut multiline = None
   let mut line = next
   while line < source.length() {
     let (end, next) = line_bounds(source, line)
-    if source[line:end].trim_end(chars=" \t").to_owned() == first {
+    if multiline is None &&
+      source[line:end].trim_end(chars=" \t").to_owned() == first {
       return Some(next)
+    }
+    if first == "+++" {
+      multiline = toml_string_state(source[line:end], multiline)
     }
     line = next
   }
@@ -63,7 +68,12 @@ fn markdown_text_ranges(
   let ranges : Array[ProseRange] = []
   let body = source[start:].to_owned()
   let parsed = @markdown.parse(body, wikilinks=true).document
+  let mut literal = None
   for block in parsed.children {
+    if block is @markdown.HtmlBlock(html~, ..) {
+      literal = html_literal_state(html, literal)
+      continue
+    }
     let (children, block_span, heading_level) = match block {
       @markdown.Paragraph(children~, span~, ..) => (children, span, 0)
       @markdown.Heading(children~, span~, level~, style=Atx, ..) if headings =>
@@ -73,6 +83,14 @@ fn markdown_text_ranges(
     if block_span.from < 0 ||
       block_span.to > body.length() ||
       block_span.from >= block_span.to {
+      continue
+    }
+    // Closing tags such as </code></pre> can be represented as a paragraph.
+    if literal is Some(_) {
+      literal = html_literal_state(
+        body[block_span.from:block_span.to].to_owned(),
+        literal,
+      )
       continue
     }
     // Paragraph spans start after the indentation in the parser's CST.
@@ -155,20 +173,23 @@ fn append_editable_text(
   end : Int32,
   ranges : Array[ProseRange],
 ) -> Unit {
+  let mut nesting = 0
   let mut chunk = start
   let mut editable = start
   for i in start..<=end {
     let ch = if i < end { source.code_unit_at(i) } else { ' ' }
     match ch {
-      ' '
+      '(' | '（' | '【' => nesting += 1
+      ')' | '）' | '】' => nesting = (nesting - 1).max(0)
+      '，' if nesting > 0 => ()
+      '，'
+      | ' '
       | '\t'
       | '　'
-      | '，'
       | '。'
       | '、'
       | '：'
       | '；'
-      | ';'
       | '！'
       | '!'
       | '？'
@@ -180,9 +201,7 @@ fn append_editable_text(
       | '‘'
       | '’'
       | '《'
-      | '》'
-      | '【'
-      | '】' => {
+      | '》' => {
         // Parentheses and ASCII commas can belong to a filename. Resolve
         // those spans before treating the same characters as prose breaks.
         let path = punctuated_path(source, chunk, i)
@@ -200,6 +219,7 @@ fn append_editable_text(
           }
           token = j + 1
         }
+        nesting = 0
         chunk = i + 1
       }
       _ => ()
@@ -213,7 +233,7 @@ fn append_editable_text(
 ///|
 fn soft_break(ch : UInt16) -> Bool {
   match ch {
-    '(' | ')' | '（' | '）' | ',' => true
+    '(' | ')' | '（' | '）' | ',' | '，' | '【' | '】' | ';' => true
     _ => false
   }
 }
@@ -226,46 +246,66 @@ fn punctuated_path(source : String, start : Int32, end : Int32) -> ProseRange? {
   let mut right = start
   let mut part = start
   let mut slash = false
-  let mut inner_break = false
-  let mut folder_group = false
+  let mut internal = false
+  let mut depth = 0
+  let mut extension = false
+  let mut component = start
   for i in start..<end {
     let ch = source.code_unit_at(i)
     let prev = if i > start { source.code_unit_at(i - 1) } else { ' ' }
-    let after_group = prev == ')' || prev == '）'
+    let after_group = prev == ')' || prev == '）' || prev == '】'
     if ch == '/' {
-      // A leading clause, e.g. 用github发布（见docs/..., stays editable.
       if !slash && !after_group {
         left = part
       }
+      component = i + 1
       slash = true
-      if inner_break || after_group {
+      extension = false
+      if internal || after_group {
         right = i + 1
       }
     } else if soft_break(ch) {
+      // Once the filename is complete, an explanation belongs to prose.
+      // Inside a path group, punctuation such as the comma in （第3版，github）
+      // cannot end the name.
+      if depth == 0 &&
+        slash &&
+        (
+          extension ||
+          (
+            component < i &&
+            latin_or_digit(source.code_unit_at(component).to_int()) &&
+            han(prev.to_int())
+          )
+        ) {
+        break
+      }
       part = i + 1
       if slash {
-        if ch == ',' &&
-          inner_break &&
+        if (ch == ',' || ch == ';' || ch == '，') &&
+          internal &&
           i + 1 < end &&
           latin_or_digit(prev.to_int()) &&
           latin_or_digit(source.code_unit_at(i + 1).to_int()) {
           right = i
         }
-        inner_break = true
-        if (prev == '/' || latin_or_digit(prev.to_int())) &&
-          (ch == '(' || ch == '（') {
-          folder_group = true
-        }
-        if folder_group && (ch == ')' || ch == '）') {
+        internal = true
+        if ch == '(' || ch == '（' || ch == '【' {
+          depth += 1
+        } else if depth > 0 && (ch == ')' || ch == '）' || ch == '】') {
+          depth -= 1
           right = i + 1
-          folder_group = false
         }
       }
     } else if ch == '.' &&
-      (inner_break || after_group) &&
       i + 1 < end &&
       latin_or_digit(source.code_unit_at(i + 1).to_int()) {
-      right = i + 1
+      if internal || after_group {
+        right = i + 1
+      }
+      extension = slash && depth == 0 && prev != '/'
+    } else if han(ch.to_int()) && extension {
+      extension = false
     }
   }
   if left < right {
