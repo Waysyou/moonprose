@@ -1,5 +1,10 @@
 # 更新记录
 
+## 0.2.2 · 2026-12-14
+
+- 保留 `src/readme(第3版).md`、`docs/(github)/readme.md`、`docs/a,github,doc.md` 等路径中的间距与大小写。行号筛选和 PR 增量检查使用相同规则。
+- 保留独立的非 ASCII 后缀域名和双冒号标识符，例如 `github.中国`、`github.рф` 和 `github::actions`。普通括号内的正文仍能检查。
+
 ## 0.2.1 · 2026-12-13
 
 - 修复正文中出现 `node.js`、`github_api`、`a/b` 或版本号时整句漏检的问题。保留名称内部拼写和边界不明的混排路径。

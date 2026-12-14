@@ -155,15 +155,14 @@ fn append_editable_text(
   end : Int32,
   ranges : Array[ProseRange],
 ) -> Unit {
+  let mut chunk = start
   let mut editable = start
-  let mut token = start
   for i in start..<=end {
     let ch = if i < end { source.code_unit_at(i) } else { ' ' }
     match ch {
       ' '
       | '\t'
       | '　'
-      | ','
       | '，'
       | '。'
       | '、'
@@ -174,10 +173,6 @@ fn append_editable_text(
       | '!'
       | '？'
       | '?'
-      | '('
-      | ')'
-      | '（'
-      | '）'
       | '"'
       | '\''
       | '“'
@@ -188,13 +183,24 @@ fn append_editable_text(
       | '》'
       | '【'
       | '】' => {
-        if mixed_name(source[token:i]) {
-          if editable < token {
-            ranges.push({ start: editable, end: token, })
+        // Parentheses and ASCII commas can belong to a filename. Resolve
+        // those spans before treating the same characters as prose breaks.
+        let path = punctuated_path(source, chunk, i)
+        let mut token = chunk
+        for j in chunk..<=i {
+          if j != i && !soft_break(source.code_unit_at(j)) {
+            continue
           }
-          editable = i
+          let in_path = path is Some(span) && token < span.end && j > span.start
+          if in_path || mixed_name(source[token:j]) {
+            if editable < token {
+              ranges.push({ start: editable, end: token, })
+            }
+            editable = j
+          }
+          token = j + 1
         }
-        token = i + 1
+        chunk = i + 1
       }
       _ => ()
     }
@@ -205,13 +211,91 @@ fn append_editable_text(
 }
 
 ///|
+fn soft_break(ch : UInt16) -> Bool {
+  match ch {
+    '(' | ')' | '（' | '）' | ',' => true
+    _ => false
+  }
+}
+
+///|
+/// Restrict protection to a path-shaped part of this whitespace-delimited
+/// chunk. A surrounding parenthesis or comma need not belong to the path.
+fn punctuated_path(source : String, start : Int32, end : Int32) -> ProseRange? {
+  let mut left = start
+  let mut right = start
+  let mut part = start
+  let mut slash = false
+  let mut inner_break = false
+  let mut folder_group = false
+  for i in start..<end {
+    let ch = source.code_unit_at(i)
+    let prev = if i > start { source.code_unit_at(i - 1) } else { ' ' }
+    let after_group = prev == ')' || prev == '）'
+    if ch == '/' {
+      // A leading clause, e.g. 用github发布（见docs/..., stays editable.
+      if !slash && !after_group {
+        left = part
+      }
+      slash = true
+      if inner_break || after_group {
+        right = i + 1
+      }
+    } else if soft_break(ch) {
+      part = i + 1
+      if slash {
+        if ch == ',' &&
+          inner_break &&
+          i + 1 < end &&
+          latin_or_digit(prev.to_int()) &&
+          latin_or_digit(source.code_unit_at(i + 1).to_int()) {
+          right = i
+        }
+        inner_break = true
+        if (prev == '/' || latin_or_digit(prev.to_int())) &&
+          (ch == '(' || ch == '（') {
+          folder_group = true
+        }
+        if folder_group && (ch == ')' || ch == '）') {
+          right = i + 1
+          folder_group = false
+        }
+      }
+    } else if ch == '.' &&
+      (inner_break || after_group) &&
+      i + 1 < end &&
+      latin_or_digit(source.code_unit_at(i + 1).to_int()) {
+      right = i + 1
+    }
+  }
+  if left < right {
+    Some({ start: left, end: right, })
+  } else {
+    None
+  }
+}
+
+///|
 /// ASCII compounds stay whole under the term rules. Keep them in the spacing
 /// scan when surrounded by Han, so both external edges remain visible.
 /// Treat mixed identifiers and paths whose boundaries are ambiguous as opaque.
 fn mixed_name(word : StringView) -> Bool {
   let mut has_han = false
   let mut has_ascii = false
+  // An isolated ASCII label followed by a non-ASCII suffix can be a
+  // domain or a filename. Do not consume a sentence like 用github.结束.
+  let mut label = true
+  let mut dot = false
+  let mut letter = false
   for ch in word {
+    if label {
+      if dot && ch.to_int() > 127 {
+        return true
+      }
+      letter = letter || ch.is_ascii_alphabetic()
+      dot = ch == '.' && letter
+      label = dot || latin_or_digit(ch.to_int()) || ch == '-'
+    }
     if han(ch.to_int()) {
       has_han = true
     } else if latin_or_digit(ch.to_int()) {
