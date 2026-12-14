@@ -68,10 +68,10 @@ fn markdown_text_ranges(
   let ranges : Array[ProseRange] = []
   let body = source[start:].to_owned()
   let parsed = @markdown.parse(body, wikilinks=true).document
-  let mut literal = None
+  let literals : Array[String] = []
   for block in parsed.children {
     if block is @markdown.HtmlBlock(html~, ..) {
-      literal = html_literal_state(html, literal)
+      scan_html_literals(html, literals)
       continue
     }
     let (children, block_span, heading_level) = match block {
@@ -86,10 +86,10 @@ fn markdown_text_ranges(
       continue
     }
     // Closing tags such as </code></pre> can be represented as a paragraph.
-    if literal is Some(_) {
-      literal = html_literal_state(
+    if !literals.is_empty() {
+      scan_html_literals(
         body[block_span.from:block_span.to].to_owned(),
-        literal,
+        literals,
       )
       continue
     }
@@ -167,6 +167,33 @@ fn editable_ranges(
 }
 
 ///|
+/// A slash before the next delimiter starts another path segment. Limit the
+/// lookahead to one field so a long list is scanned in linear time.
+fn starts_path_field(source : String, start : Int32, end : Int32) -> Bool {
+  for i in start..<end {
+    match source.code_unit_at(i) {
+      '/' => return true
+      ','
+      | ';'
+      | '，'
+      | '；'
+      | '。'
+      | '、'
+      | ' '
+      | '\t'
+      | '　'
+      | '：'
+      | '！'
+      | '？'
+      | '!'
+      | '?' => return false
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
 fn append_editable_text(
   source : String,
   start : Int32,
@@ -181,8 +208,11 @@ fn append_editable_text(
     match ch {
       '(' | '（' | '【' => nesting += 1
       ')' | '）' | '】' => nesting = (nesting - 1).max(0)
+      ',' | ';' if nesting > 0 || !starts_path_field(source, i + 1, end) => ()
       '，' if nesting > 0 => ()
-      '，'
+      ','
+      | ';'
+      | '，'
       | ' '
       | '\t'
       | '　'

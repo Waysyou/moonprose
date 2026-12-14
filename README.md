@@ -1,7 +1,7 @@
 # moonprose
 
 [![MoonBit CI](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Waysyou/moonprose/actions/workflows/ci.yml)
-[![Mooncakes 0.2.3](https://img.shields.io/badge/Mooncakes-0.2.3-6750A4)](https://mooncakes.io/docs/Waysyou/moonprose@0.2.3)
+[![Mooncakes 0.2.4](https://img.shields.io/badge/Mooncakes-0.2.4-6750A4)](https://mooncakes.io/docs/Waysyou/moonprose@0.2.4)
 [![MIT License](https://img.shields.io/badge/license-MIT-287D60)](LICENSE)
 
 **检查中文 Markdown 的间距和术语大小写，按需只处理 PR 改动的行。** moonprose 用 MoonBit 解析 Markdown，定位正文后直接修改原文片段。可以先看补丁，再导出新文件，原稿保留。
@@ -22,7 +22,7 @@
 安装 [MoonBit 工具链](https://docs.moonbitlang.com/zh-cn/latest/tutorial/tour.html) 后，在一个空目录中运行。下面的命令将程序装到当前目录的 `bin/` 下。
 
 ```sh
-moon install Waysyou/moonprose/cmd/main@0.2.3 --bin ./bin
+moon install Waysyou/moonprose/cmd/main@0.2.4 --bin ./bin
 ```
 
 用 Bash 或 Git Bash 创建示例文件。也可以直接将这句话保存为 UTF-8 的 `demo.md`。
@@ -44,7 +44,7 @@ printf '%s\n' '用github发布3份文档。命令是 `git status`。' > demo.md
 
 ### 从源码运行
 
-在仓库根目录直接运行自带示例。下文的 CLI 参考以 0.2.3 为准。
+在仓库根目录直接运行自带示例。下文的 CLI 参考以 0.2.4 为准。
 
 ```sh
 moon update
@@ -52,7 +52,7 @@ moon run cmd/main -- check examples/terminology.md
 moon run cmd/main -- diff examples/terminology.md
 ```
 
-| 没有可检查正文时 | 0.1.1 | 0.2.3 |
+| 没有可检查正文时 | 0.1.1 | 0.2.4 |
 | --- | --- | --- |
 | `check` 默认文本输出 | 无提示，退出 `0` | 向标准错误流写入警告，退出 `0` |
 | `check --json` | 返回 `prose_blocks: 0` 和跳过原因 | 同左 |
@@ -77,7 +77,7 @@ moon run cmd/main -- diff examples/pr_demo.md --changed-from examples/pr_demo.di
 
 ## GitHub Actions
 
-把下面的工作流保存到使用方仓库的 `.github/workflows/prose.yml`。当 PR 涉及根目录的 `README.md` 时，它只检查该文件新增或修改的正文。示例使用 Mooncakes 0.2.3，检查结果以 JSON 写入任务日志，不改动仓库。
+把下面的工作流保存到使用方仓库的 `.github/workflows/prose.yml`。当 PR 涉及根目录的 `README.md` 时，它只检查该文件新增或修改的正文。示例使用 Mooncakes 0.2.4，检查结果以 JSON 写入任务日志，不改动仓库。
 
 ```yaml
 name: Check README prose
@@ -99,7 +99,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          moon install Waysyou/moonprose/cmd/main@0.2.3 --bin "$RUNNER_TEMP/moonprose"
+          moon install Waysyou/moonprose/cmd/main@0.2.4 --bin "$RUNNER_TEMP/moonprose"
           git diff --no-color --no-renames -U0 "$BASE_SHA" HEAD -- README.md > "$RUNNER_TEMP/readme.diff"
           cli="$RUNNER_TEMP/moonprose/main"
           if [ -f "$cli.exe" ]; then cli="$cli.exe"; fi
@@ -133,9 +133,11 @@ jobs:
 
 公式的保护取决于 Markdown 分块。单行含美元符号的段落、解析器识别出的数学块会跳过。使用扩展定界符并夹有空行时，内部文字可能被解析为独立正文。需要完整保留的源码示例可使用围栏代码块。
 
+英文逗号或分号后紧跟另一条路径时，例如 `docs/a.md,docs/资料【第2版】.md`，两条路径都会受到保护。若文件名本身含有容易被当成说明的后缀，请用反引号包裹整个路径。
+
 文件名后的独立说明仍会检查。例如 `docs/README.md（用github发3份）` 会修成 `docs/README.md（用 GitHub 发 3 份）`。文件名中的 `docs/资料【第2版】.md` 保持原样。TOML 多行字符串中的独立 `+++` 行不提前结束元数据。
 
-HTML 的处理取决于 Markdown 分块。`<details>` 内由空行隔开的独立 Markdown 正文仍会检查，折叠标签本身保持原样。`<pre>` 块和 HTML 注释中的文字会跳过。
+HTML 的处理取决于 Markdown 分块。`<details>` 内由空行隔开的独立 Markdown 正文仍会检查，折叠标签本身保持原样。嵌套在 HTML 块中的 `<code>`、`<pre>` 及 HTML 注释即使跨越空行也会跳过。结束标签允许包含空白，如 `</pre >`。属性引号内的 `<pre>` 不会开启保护。
 
 `fix` 复制原文的其余片段，保留原有行尾，包括 CRLF 和混合行尾。`diff` 输出零上下文统一差异。
 
