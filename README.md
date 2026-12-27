@@ -211,9 +211,10 @@ CLI 的 JSON 报告含 `file`、`status`、`issue_count`、`issues` 和 `prose_b
 
 ## 本地复现
 
-准备 MoonBit 工具链，再在仓库根目录执行。此处用 `moon 0.1.20261126` 验证过。
+以下命令已在 `moon 0.1.20261218` 和 `moonc v1.0.0-rc3+59b6157b9` 下验证通过。在仓库根目录执行，第一条命令会列出本机的工具链版本。
 
 ```sh
+moon version --all
 moon update
 moon info
 moon fmt --check
